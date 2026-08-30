@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07050d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/mobile/manifest.webmanifest?v=184">
+<link rel="icon" href="/mobile/icons/icon-192.png?v=184">
+<link rel="stylesheet" href="/mobile/app.css?v=184">
+<title>DPN Aqua Labs Mobile</title>
+</head>
+<body>
+<div id="toast" role="status" aria-live="polite"></div>
+<section id="setup" class="auth hidden"><div class="auth-card brand-card"><img class="brand-logo" src="/mobile/icons/icon-192.png?v=184" alt="DPN Aqua Labs"><div class="eyebrow">DPN AQUA LABS MOBILE</div><h1>Pair this scanner</h1><p>On the Store Hub open <b>Store Network → Open Pairing for 10 Minutes</b>, then enter the same 6-digit code here.</p><label>Device Name<input id="pairName" placeholder="Sales Floor Scanner 1"></label><label>Pairing Code<input id="pairCode" inputmode="numeric" maxlength="6" placeholder="000000"></label><button class="primary" onclick="pairDevice()">PAIR DEVICE</button><div id="pairMsg" class="msg"></div></div></section>
+<section id="login" class="auth hidden"><div class="auth-card brand-card"><img class="brand-logo" src="/mobile/icons/icon-192.png?v=184" alt="DPN Aqua Labs"><div class="eyebrow">CONNECTED TERMINAL</div><h1>Employee sign in</h1><label>Username<input id="loginUser" autocomplete="username"></label><label>PIN<input id="loginPin" type="password" inputmode="numeric" autocomplete="current-password"></label><button class="primary" onclick="loginEmployee()">SIGN IN</button><button class="ghost" onclick="forgetDevice()">Forget Pairing</button><div id="loginMsg" class="msg"></div></div></section>
+<div id="app" class="hidden app-shell">
+<header class="app-header">
+  <div class="brand-head"><img src="/mobile/icons/icon-192.png?v=184" alt=""><div class="head-copy"><div class="eyebrow">DPN AQUA LABS</div><h2 id="pageTitle">Command Center</h2></div></div>
+  <div class="header-actions"><button id="hubStatus" class="hub-status" onclick="go('device')" aria-label="Open connection settings"><span id="onlineDot" class="dot" title="Hub status"></span><span id="hubStatusText">Online</span></button><button class="icon-btn" onclick="toggleMenu(true)" aria-label="Open navigation">☰</button></div>
+</header>
+<main id="content" tabindex="-1"></main>
+<nav id="nav" aria-label="Primary navigation"></nav>
+</div>
+<div id="menuSheet" class="menu-sheet hidden" aria-hidden="true">
+ <div class="menu-backdrop" onclick="toggleMenu(false)"></div>
+ <section class="menu-panel">
+   <div class="menu-handle"></div>
+   <div class="menu-brand"><img src="/mobile/icons/icon-192.png?v=184" alt=""><div><div class="eyebrow">DPN AQUA LABS MOBILE</div><h3 id="menuEmployee">Employee</h3><p id="menuRole">Role</p></div><button class="icon-btn" onclick="toggleMenu(false)" aria-label="Close navigation">✕</button></div>
+   <div class="menu-tools"><label class="menu-search"><span>Find a module</span><input id="menuSearch" type="search" placeholder="Search inventory, tanks, reports…" autocomplete="off" oninput="filterMenu(this.value)"></label><button class="menu-customize" onclick="toggleNavCustomize()" id="customizeNavBtn">CUSTOMIZE BAR</button></div>
+   <div id="menuHint" class="menu-hint">Tap a module to open it.</div>
+   <div id="menuGrid" class="menu-grid"></div>
+   <div class="menu-footer"><button onclick="go('device')">DEVICE & CONNECTION</button><button class="danger" onclick="signOutEmployee()">SIGN OUT</button></div>
+ </section>
+</div>
+<div id="actionModal" class="modal hidden" aria-hidden="true"><div class="modal-card action-sheet"><div class="modal-head"><div><div class="eyebrow">DPN AQUA LABS MOBILE</div><h3 id="actionTitle">Action</h3></div><button class="icon-btn" onclick="closeActionSheet()">✕</button></div><div id="actionBody"></div><div class="action-sheet-footer"><button onclick="closeActionSheet()">CANCEL</button><button id="actionSave" class="primary">SAVE</button></div></div></div>
+<div id="scanModal" class="modal hidden"><div class="modal-card scanner-card"><div class="modal-head"><div><div class="eyebrow">DPN AQUA LABS</div><h3>SCAN BARCODE / QR</h3></div><button class="icon-btn" onclick="stopScanner()">✕</button></div><video id="scanVideo" playsinline></video><div id="scanState" class="msg">Starting camera…</div><label>Hardware scanner / manual<input id="scanManual" autocomplete="off" placeholder="Scan or type code"></label><button class="primary" onclick="manualScan()">USE CODE</button></div></div>
+<script src="/mobile/app.js?v=184"></script>
+</body></html>

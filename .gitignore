@@ -1,0 +1,68 @@
+# Python bytecode, caches, and test output
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Python environments and packaging output
+.venv/
+venv/
+env/
+ENV/
+*.egg-info/
+pip-wheel-metadata/
+build/
+dist/
+
+# Local application data
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+*.log
+backups/
+
+# Environment files and credentials
+.env
+.env.*
+!.env.example
+credentials/
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+
+# Android and Gradle output
+.gradle/
+local.properties
+**/build/
+.externalNativeBuild/
+.cxx/
+captures/
+
+# PlatformIO / embedded build output
+.pio/
+controller_firmware/DPN_AquaNode_ESP32/include/dpn_config.h
+
+# Editors and operating systems
+.idea/
+.vscode/
+*.iml
+*.swp
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+*.orig

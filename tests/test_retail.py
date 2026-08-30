@@ -1,0 +1,97 @@
+import unittest
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from types import SimpleNamespace
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from app.retail import calculate_sale_totals, points_earned, tier_for_points
+from app.retail_hardware import normalize_barcode, PaymentError, _safe_bridge_url, process_bridge_payment
+
+
+class TestRetailRules(unittest.TestCase):
+    def setUp(self):
+        self.settings = SimpleNamespace(
+            tax_rate=0.06,
+            loyalty_enabled=True,
+            points_per_dollar=2.0,
+            silver_points=500,
+            gold_points=2000,
+            platinum_points=5000,
+        )
+
+    def test_tax_only_taxable_products(self):
+        taxed = SimpleNamespace(price=10.0, taxable=True)
+        untaxed = SimpleNamespace(price=5.0, taxable=False)
+        totals = calculate_sale_totals({1:{"p":taxed,"qty":2},2:{"p":untaxed,"qty":1}}, 10, self.settings)
+        self.assertAlmostEqual(totals.subtotal, 25.0)
+        self.assertAlmostEqual(totals.discount, 2.5)
+        self.assertAlmostEqual(totals.taxable_subtotal, 18.0)
+        self.assertAlmostEqual(totals.tax, 1.08)
+        self.assertAlmostEqual(totals.total, 23.58)
+
+    def test_tax_exempt(self):
+        product = SimpleNamespace(price=100.0, taxable=True)
+        totals = calculate_sale_totals({1:{"p":product,"qty":1}}, 0, self.settings, tax_exempt=True)
+        self.assertEqual(totals.tax, 0)
+        self.assertEqual(totals.total, 100)
+
+    def test_loyalty_rules(self):
+        self.assertEqual(points_earned(12.75, self.settings), 25)
+        self.assertEqual(tier_for_points(0, self.settings), "Member")
+        self.assertEqual(tier_for_points(500, self.settings), "Silver")
+        self.assertEqual(tier_for_points(2000, self.settings), "Gold")
+        self.assertEqual(tier_for_points(5000, self.settings), "Platinum")
+
+    def test_scanner_preserves_leading_zeroes(self):
+        self.assertEqual(normalize_barcode(" 0012345\r\n"), "0012345")
+
+
+    def test_payment_bridge_round_trip_contains_no_card_data(self):
+        captured = {}
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                length=int(self.headers.get("Content-Length","0")); body=self.rfile.read(length)
+                captured.update(json.loads(body.decode("utf-8")))
+                response=json.dumps({"approved":True,"provider":"QA Bridge","transaction_id":"TX-123","auth_code":"A1"}).encode("utf-8")
+                self.send_response(200);self.send_header("Content-Type","application/json");self.send_header("Content-Length",str(len(response)));self.end_headers();self.wfile.write(response)
+            def log_message(self,*_):
+                return
+        server=HTTPServer(("127.0.0.1",0),Handler);thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+        try:
+            cfg={"retail_hardware":{"payment":{"mode":"bridge","bridge_url":f"http://127.0.0.1:{server.server_port}/payment","timeout_seconds":3,"terminal_name":"QA Reader","currency":"USD"}}}
+            result=process_bridge_payment(12.34,"REF-1",cfg,"secret")
+            self.assertTrue(result.approved);self.assertEqual(result.external_id,"TX-123")
+            self.assertEqual(set(captured),{"amount","currency","reference","terminal"})
+            self.assertNotIn("card", " ".join(captured).lower())
+        finally:
+            server.shutdown();server.server_close()
+
+
+    def test_approved_bridge_requires_transaction_id(self):
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                length=int(self.headers.get("Content-Length","0"));self.rfile.read(length)
+                response=json.dumps({"approved":True,"provider":"Broken Bridge"}).encode("utf-8")
+                self.send_response(200);self.send_header("Content-Type","application/json");self.send_header("Content-Length",str(len(response)));self.end_headers();self.wfile.write(response)
+            def log_message(self,*_):
+                return
+        server=HTTPServer(("127.0.0.1",0),Handler);thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+        try:
+            cfg={"retail_hardware":{"payment":{"mode":"bridge","bridge_url":f"http://127.0.0.1:{server.server_port}/payment","timeout_seconds":3}}}
+            with self.assertRaises(PaymentError):
+                process_bridge_payment(10.0,"REF-2",cfg)
+        finally:
+            server.shutdown();server.server_close()
+
+    def test_network_bridge_requires_https(self):
+        self.assertEqual(_safe_bridge_url("http://localhost:47830/payment"), "http://localhost:47830/payment")
+        with self.assertRaises(PaymentError):
+            _safe_bridge_url("http://10.0.0.15/payment")
+        self.assertEqual(_safe_bridge_url("https://10.0.0.15/payment"), "https://10.0.0.15/payment")
+
+
+if __name__ == "__main__":
+    unittest.main()

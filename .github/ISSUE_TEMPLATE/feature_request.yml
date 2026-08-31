@@ -1,0 +1,27 @@
+name: Feature request
+description: Propose a new DPN Aqua Labs capability or improvement.
+title: "[Feature] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or operational need
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Affected systems
+      description: Identify POS, mobile, inventory, aquarium, hardware, website, network, reports, or other affected areas.
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      placeholder: "- [ ] ...
+- [ ] ..."

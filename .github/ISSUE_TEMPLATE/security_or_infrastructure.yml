@@ -1,0 +1,34 @@
+name: Security or infrastructure issue
+description: Report a non-sensitive security, device, network, controller, or deployment problem.
+title: "[Security/Infrastructure] "
+body:
+  - type: markdown
+    attributes:
+      value: "Do not submit secrets, exploit details, credentials, customer/payment data, or other sensitive information here. Follow SECURITY.md for sensitive vulnerability reporting."
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Authentication / Permissions
+        - Store Network
+        - Terminal / Device
+        - MQTT / AquaNode
+        - Database / Backup
+        - Installer / Update
+        - Mobile Connectivity
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Operational impact
+    validations:
+      required: true

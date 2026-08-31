@@ -9,13 +9,28 @@
   <img alt="Repository" src="https://img.shields.io/badge/Repository-Private-111827?style=for-the-badge">
   <img alt="Publisher" src="https://img.shields.io/badge/Publisher-DPN%20Technology-6d28d9?style=for-the-badge">
     <a href="https://github.com/directordiesel/DPN-Aqua-Labs-Point-of-Sale-System/actions/workflows/ci.yml"><img alt="CI Passing" src="https://img.shields.io/badge/CI-PASSING-16a34a?style=for-the-badge"></a>
+  <a href="https://github.com/directordiesel/DPN-Aqua-Labs-Point-of-Sale-System/releases/tag/v2.21.7"><img alt="Latest Release v2.21.7" src="https://img.shields.io/badge/Latest%20Release-v2.21.7-2563eb?style=for-the-badge"></a>
 </p>
 
 > **Release:** v2.21.7 Desktop · v1.8.3 Mobile  
 > **Technology:** Python · PySide6 · Android · MQTT · ESP32
 
 ### Quick navigation
-[Overview](#overview) · [Features](#major-capabilities) · [Architecture](#system-architecture) · [Installation](#installation--startup) · [Security](#security) · [Roadmap](ROADMAP.md) · [Documentation](#documentation)
+[Overview](#overview) · [Features](#major-capabilities) · [Architecture](#system-architecture) · [Installation](#installation--startup) · [Security](#security) · [Roadmap](ROADMAP.md) · [Release](#download-current-release) · [Documentation](#documentation)
+
+## Download Current Release
+
+The current verified release is **v2.21.7**.
+
+| Release Resource | Link |
+| --- | --- |
+| GitHub Release | [DPN Aqua Labs POS v2.21.7](https://github.com/directordiesel/DPN-Aqua-Labs-Point-of-Sale-System/releases/tag/v2.21.7) |
+| Source archive | [`DPN-Aqua-Labs-POS-v2.21.7-source.zip`](https://github.com/directordiesel/DPN-Aqua-Labs-Point-of-Sale-System/releases/download/v2.21.7/DPN-Aqua-Labs-POS-v2.21.7-source.zip) |
+| SHA-256 checksums | [`SHA256SUMS.txt`](https://github.com/directordiesel/DPN-Aqua-Labs-Point-of-Sale-System/releases/download/v2.21.7/SHA256SUMS.txt) |
+| Release manifest | [`RELEASE_MANIFEST.txt`](https://github.com/directordiesel/DPN-Aqua-Labs-Point-of-Sale-System/releases/download/v2.21.7/RELEASE_MANIFEST.txt) |
+| Stable release branch | [`release/v2.21.7`](https://github.com/directordiesel/DPN-Aqua-Labs-Point-of-Sale-System/tree/release/v2.21.7) |
+
+> Release artifacts are generated from the verified release commit by the repository's controlled GitHub Actions release pipeline.
 
 ## Overview
 DPN Aqua Labs is an integrated retail, aquarium-operations, workforce, hardware, mobile, and store-management platform built for an aquarium and aquatic retail business. It combines a Windows point-of-sale application with cash-office controls, inventory and purchasing, livestock workflows, aquarium telemetry and maintenance automation, employee operations, networked terminals, Android mobile access, a self-hosted web store, and ESP32/MQTT aquarium controller support.

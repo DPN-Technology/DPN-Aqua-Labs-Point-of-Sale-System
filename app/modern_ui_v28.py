@@ -293,7 +293,8 @@ class HubWizard(QDialog):
         appdir=Path.home()/'.dpn_aqua_labs';appdir.mkdir(parents=True,exist_ok=True);token=secrets.token_hex(8);script=Path(tempfile.gettempdir())/f'dpn_store_hub_{token}.ps1';result=appdir/f'hub_setup_{token}.json'
         try:
             _make_bootstrap_script(opts,script,result)
-            cmd=f"$p=Start-Process -FilePath 'powershell.exe' -Verb RunAs -Wait -PassThru -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File','{str(script).replace("'","''")}'); exit $p.ExitCode"
+            script_arg=str(script).replace("'", "''")
+            cmd=f"$p=Start-Process -FilePath 'powershell.exe' -Verb RunAs -Wait -PassThru -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File','{script_arg}'); exit $p.ExitCode"
             proc=subprocess.run(['powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-Command',cmd],capture_output=True,text=True,timeout=1800)
             if not result.exists():raise RuntimeError('Store Hub setup did not return a result. Administrator approval may have been cancelled.')
             data=json.loads(result.read_text(encoding='utf-8-sig'))

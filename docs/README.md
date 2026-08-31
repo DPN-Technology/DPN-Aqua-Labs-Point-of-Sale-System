@@ -4,6 +4,7 @@ Use this index as the starting point for POS engineering, store operations, secu
 
 ## Core documentation
 
+- [Project Showcase](../SHOWCASE.md) — concise product presentation and repository guide.
 - [Project README](../README.md) — product overview, capabilities, installation, and current status.
 - [Architecture](ARCHITECTURE.md) — register, hub/API, inventory, cash, maintenance, mobile, and reliability architecture.
 - [Security Policy](../SECURITY.md) — vulnerability reporting and protected-data guidance.

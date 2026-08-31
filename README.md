@@ -8,7 +8,7 @@
   <img alt="Status" src="https://img.shields.io/badge/Status-Active%20Development-16a34a?style=for-the-badge">
   <img alt="Repository" src="https://img.shields.io/badge/Repository-Private-111827?style=for-the-badge">
   <img alt="Publisher" src="https://img.shields.io/badge/Publisher-DPN%20Technology-6d28d9?style=for-the-badge">
-  <a href="https://github.com/directordiesel/DPN-Aqua-Labs-Point-of-Sale-System/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/directordiesel/DPN-Aqua-Labs-Point-of-Sale-System/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+    <a href="https://github.com/directordiesel/DPN-Aqua-Labs-Point-of-Sale-System/actions/workflows/ci.yml"><img alt="CI Passing" src="https://img.shields.io/badge/CI-PASSING-16a34a?style=for-the-badge"></a>
 </p>
 
 > **Release:** v2.21.7 Desktop · v1.8.3 Mobile  

@@ -1,14 +1,256 @@
-# DPN Aqua Labs v2.21.4
+# DPN Aqua Labs Point of Sale System
 
-Current audited release: Windows POS v2.21.4 + DPN Aqua Labs Mobile v1.8.3 with Cash Office control fixes, terminal-aware drawer reconciliation, centralized dynamic version reporting, normalized management roles, and mobile compatibility hardening.
+**Current audited desktop release:** v2.21.7  
+**Current Android mobile release:** v1.8.3  
+**Publisher:** DPN Technology
 
-## Release highlights
-- Existing DPN Aqua Labs artwork is packaged as an Android adaptive launcher icon with a dark background and a dedicated monochrome notification icon. No new logo artwork is generated.
-- Shared Qt screen-safety helpers keep long forms scrollable and Save/Cancel controls reachable on small/scaled Windows displays.
-- Supplier, purchasing, livestock, setup/login, terminal/security, history and modern retail forms inherit the responsive dialog framework.
-- Mobile 1.8.3 replaces remaining browser prompt chains with responsive action sheets for receiving, checkout, returns, exchanges, guarantees, approvals, drawer operations, Safe Cash and bank deposits.
-- Mobile requests time out cleanly instead of hanging indefinitely; background WebView/timers pause with Android lifecycle.
-- Inventory exact-zero and zero-valued physical/chemistry inputs remain valid.
-- Historical regression coverage is retained; old overlay modules needed for upgrade/QA compatibility remain non-runtime rather than being deleted unsafely.
+DPN Aqua Labs is an integrated retail, aquarium-operations, workforce, hardware, mobile, and store-management platform built for an aquarium and aquatic retail business. It combines a Windows point-of-sale application with cash-office controls, inventory and purchasing, livestock workflows, aquarium telemetry and maintenance automation, employee operations, networked terminals, Android mobile access, a self-hosted web store, and ESP32/MQTT aquarium controller support.
 
-Build Windows with `build_windows.bat`. Build Android with `mobile_android\BUILD_ANDROID_WINDOWS.bat`. Update the Store Hub before installing Mobile 1.8.3.
+The goal is not just to process sales. The system is designed to operate the store as a connected environment where registers, cash drawers, inventory, staff, tanks, maintenance work orders, mobile devices, sensors, and management reporting share a common operational picture.
+
+## Platform Overview
+
+| Component | Purpose |
+| --- | --- |
+| Windows POS | Primary register, management, cash-office, inventory, aquarium, reporting, and administration application |
+| Android Mobile | Mobile command center for inventory, receiving, checkout support, returns, approvals, drawer operations, safe cash, deposits, and store connectivity |
+| Mobile Web/PWA | Browser-accessible mobile interface and service-worker assets |
+| Store Hub / Network | Shared store connectivity and terminal-aware operations |
+| Self-hosted Website | Product catalog, cart, checkout, orders, inventory administration, and store settings |
+| AquaNode / ESP32 | Aquarium telemetry and controller firmware using MQTT |
+| QA / Regression Suite | Version-by-version automated checks for desktop, mobile, networking, cash-office, and UI regressions |
+
+## Major Capabilities
+
+### Retail POS & Register Operations
+- Modern Windows register interface
+- Cash and card transaction workflows
+- Returns, exchanges, guarantees, and refund handling
+- Customer state and customer selection
+- Loyalty and customer-account workflows
+- Barcode-scanner and register-peripheral integration foundations
+- Terminal-aware cash drawer tracking
+- Hardware abstractions for retail peripherals
+- Receipt and transaction history support
+
+### Cash Office & Drawer Reconciliation
+- Open/close drawer workflows
+- Add and remove safe cash
+- Safe cash and bank-deposit operations
+- Expected-versus-counted drawer reconciliation
+- Tender variance tracking
+- Immutable drawer reconciliation snapshots during End of Day
+- Controls that prevent incomplete drawers from silently closing the business day
+
+The v2.21.7 desktop hotfix specifically repairs the shared responsive-dialog path used by Cash Office dialogs such as **Add/Remove Safe Cash** and **Close & Reconcile**.
+
+### End of Day Control Center
+End of Day is implemented as a controlled close process rather than a simple daily summary.
+
+A close can validate conditions such as:
+- All drawers are closed and reconciled
+- Completed cash sales belong to included drawers
+- Employee time entries and breaks are closed
+- Card transactions contain approved processor records
+- The business date has not already been posted
+- Remaining operational warnings are acknowledged by authorized management
+
+Posting re-runs readiness checks, records the management audit event, captures immutable drawer data, and generates a final PDF closeout.
+
+### Inventory, Purchasing & Supply Chain
+- Product and inventory management
+- Inventory adjustments, including exact-zero quantities
+- Supplier management
+- Purchasing and receiving
+- Special-order workflows
+- Supply-chain lifecycle tracking
+- Inventory history and audit support
+- Product performance reporting
+- Mobile receiving and inventory tools
+
+### Aquarium & Livestock Operations
+DPN Aqua Labs includes store-specific aquarium operations instead of treating the business as a generic retail shop.
+
+Supported concepts include:
+- Tank records and aquarium management
+- Livestock-oriented workflows
+- Water chemistry and physical measurements
+- Aquarium maintenance scheduling
+- Automatically recurring work orders
+- Tank-linked maintenance activity
+- Sensor telemetry
+- Equipment/controller status
+
+### Aquarium Hardware & Telemetry
+Recommended topology:
+
+```text
+Sensors / Controllers
+        ↓
+ Local MQTT Broker
+        ↓
+ DPN Gateway
+        ↓
+SQLite / PostgreSQL
+        ↓
+Desktop / Mobile Operations
+```
+
+Supported device classes include temperature, pH, salinity/conductivity, ORP, water level, leak detection, flow, heaters, chillers, return pumps, ATO, dosing pumps, and lighting controllers.
+
+ESP32 AquaNode firmware, MQTT examples, broker configuration, and hardware documentation are included under `controller_firmware/`.
+
+> **Safety:** DPN Aqua Labs software is supervisory. Life-support hardware such as heaters, pumps, dosing systems, and ATO equipment should retain independent physical safety limits and fail-safe controls.
+
+### Maintenance Automation
+- Recurring maintenance work orders
+- Tank-linked maintenance schedules
+- Daily/weekly/monthly maintenance concepts
+- Maintenance history
+- Maintenance reporting
+- Automatic work-order population as aquarium assets are managed
+- Overdue maintenance visibility during store close
+
+### Workforce & Store Operations
+- Employee clock in/out
+- Paid and unpaid break tracking
+- Shift notes
+- Punch-correction requests
+- Employee schedule visibility
+- Manager time review
+- Approval/denial of corrections
+- Team scheduling
+- Workforce-hour reporting
+- PDF time-clock exports
+
+### Reports & Analytics
+Reporting includes:
+- Revenue and refunds
+- Tax
+- Gross profit
+- Payment mix
+- Drawer reconciliation
+- Tender variance
+- Product performance
+- Employee sales
+- Workforce hours
+- Maintenance activity
+- End-of-Day history and integrity
+- Final closeout PDF generation and re-export
+
+### Store Network & Terminal Command Center
+- Networked store-terminal concepts
+- Live store status
+- Terminal identification and status
+- Store Hub connectivity
+- Remote/mobile access to shared operations
+- Presence and connectivity helpers
+- Network database support
+
+### Android Mobile Command Center
+The Android application complements the Windows POS with mobile workflows including:
+- Receiving
+- Inventory review and adjustment
+- Checkout support
+- Returns and exchanges
+- Guarantee workflows
+- Management approvals
+- Drawer operations
+- Safe Cash
+- Bank deposits
+- Session and connectivity handling
+
+Mobile 1.8.3 also includes timeout handling and Android lifecycle hardening so background WebView/timer activity does not continue indefinitely.
+
+### Self-Hosted Store Website
+The `website/` application includes:
+- Storefront home page
+- Shop/catalog
+- Product detail
+- Cart
+- Checkout
+- Order display
+- Admin dashboard
+- Inventory administration
+- Order administration
+- Website settings
+
+## Architecture
+
+Key areas of the repository:
+
+```text
+app/                    Windows POS and operational modules
+mobile_android/         Native Android application
+mobile_web/             Mobile web/PWA assets
+website/                Self-hosted web store
+controller_firmware/    ESP32 AquaNode firmware and MQTT configuration
+network/                Store database/network assets
+docs/                   Security, recovery, testing, hardware and first-run docs
+tests/                  Core automated tests
+QA_*.py                 Release-specific regression tests
+tools/                  Code audit, integration test and build helpers
+installer/              Windows installer configuration
+assets/                 DPN Aqua Labs branding
+```
+
+The Windows application is Python/PySide6-based and includes separate modules for authentication, database access, backups, recovery, retail, hardware, mobile APIs, maintenance scheduling, sensor telemetry, supply chain, reporting, UI safety, and versioning.
+
+## First Run
+
+On first launch, configure:
+- Facility name
+- MQTT broker host and port
+- MQTT TLS
+- MQTT credentials
+
+Operational configuration is stored in the user's application configuration location rather than embedded in source code.
+
+## Build & Run
+
+### Windows
+```bat
+build_windows.bat
+```
+
+See `BUILD_WINDOWS_README.txt` and `WINDOWS_BUILD_TROUBLESHOOTING.md` for packaging details.
+
+### Android
+```bat
+mobile_android\BUILD_ANDROID_WINDOWS.bat
+```
+
+Update the Store Hub before deploying a mobile build that depends on newer API behavior.
+
+## Testing & Quality Controls
+
+This repository contains a large regression suite covering historical releases and problem areas such as:
+- Startup
+- Authentication
+- Retail transactions
+- Backup/recovery
+- UI safety and scrollability
+- Terminal command center
+- Mobile layout
+- Mobile session/connectivity
+- Inventory exact-zero handling
+- Cash Office
+- Drawer reconciliation
+- Live installation recovery
+
+Run the release-appropriate QA scripts before distribution.
+
+## Security & Data Handling
+
+- Keep MQTT, database, payment, and integration credentials outside source control.
+- Use protected credential storage or a secrets manager for production.
+- Do not commit live store databases or customer/employee data.
+- Restrict management and cash-office functions by employee permissions.
+- Keep independent hardware safety controls for aquarium life-support systems.
+- Back up operational databases before upgrades.
+
+See `docs/SECURITY.md`, `docs/RECOVERY.md`, and `docs/COMMISSIONING.md`.
+
+## Current Status
+
+DPN Aqua Labs is an actively developed private DPN Technology platform. The repository contains the operational Windows POS, mobile application, web storefront, aquarium controller firmware, historical release notes, and regression coverage used to evolve the system while preserving existing store functionality.

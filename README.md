@@ -1,9 +1,22 @@
-# DPN Aqua Labs Point of Sale System
+<p align="center"><img src="assets/dpn_aqua_labs_logo.png" alt="DPN Aqua Labs Point of Sale System" width="220"></p>
+<h1 align="center">DPN Aqua Labs Point of Sale System</h1>
 
-**Current audited desktop release:** v2.21.7  
-**Current Android mobile release:** v1.8.3  
-**Publisher:** DPN Technology
+<p align="center"><strong>Developed by DPN Technology</strong></p>
 
+<p align="center">
+  <img alt="Version" src="https://img.shields.io/badge/Version-v2.21.7-7c3aed?style=for-the-badge">
+  <img alt="Status" src="https://img.shields.io/badge/Status-Active%20Development-16a34a?style=for-the-badge">
+  <img alt="Repository" src="https://img.shields.io/badge/Repository-Private-111827?style=for-the-badge">
+  <img alt="Publisher" src="https://img.shields.io/badge/Publisher-DPN%20Technology-6d28d9?style=for-the-badge">
+</p>
+
+> **Release:** v2.21.7 Desktop · v1.8.3 Mobile  
+> **Technology:** Python · PySide6 · Android · MQTT · ESP32
+
+### Quick navigation
+[Overview](#overview) · [Features](#major-capabilities) · [Architecture](#system-architecture) · [Installation](#installation--startup) · [Security](#security) · [Roadmap](ROADMAP.md) · [Documentation](#documentation)
+
+## Overview
 DPN Aqua Labs is an integrated retail, aquarium-operations, workforce, hardware, mobile, and store-management platform built for an aquarium and aquatic retail business. It combines a Windows point-of-sale application with cash-office controls, inventory and purchasing, livestock workflows, aquarium telemetry and maintenance automation, employee operations, networked terminals, Android mobile access, a self-hosted web store, and ESP32/MQTT aquarium controller support.
 
 The goal is not just to process sales. The system is designed to operate the store as a connected environment where registers, cash drawers, inventory, staff, tanks, maintenance work orders, mobile devices, sensors, and management reporting share a common operational picture.
@@ -175,7 +188,23 @@ The `website/` application includes:
 - Order administration
 - Website settings
 
-## Architecture
+## System Architecture
+
+```mermaid
+flowchart LR
+  POS[Windows POS] --> HUB[Store Hub / Shared Operations]
+  MOBILE[Android + Mobile Web] --> HUB
+  WEB[Self-hosted Storefront] --> HUB
+  HUB --> DATA[(Store Data)]
+  AQUA[AquaNode ESP32 Controllers] --> MQTT[MQTT Broker]
+  MQTT --> POS
+  POS --> REPORTS[Reports / End of Day / PDF]
+  POS --> MAINT[Maintenance + Aquarium Ops]
+```
+
+The diagram is a high-level map of the current repository architecture. Detailed implementation notes remain in the source and project documentation.
+
+## Repository Architecture
 
 Key areas of the repository:
 
@@ -206,7 +235,7 @@ On first launch, configure:
 
 Operational configuration is stored in the user's application configuration location rather than embedded in source code.
 
-## Build & Run
+## Installation & Startup
 
 ### Windows
 ```bat
@@ -240,7 +269,7 @@ This repository contains a large regression suite covering historical releases a
 
 Run the release-appropriate QA scripts before distribution.
 
-## Security & Data Handling
+## Security
 
 - Keep MQTT, database, payment, and integration credentials outside source control.
 - Use protected credential storage or a secrets manager for production.
@@ -254,3 +283,36 @@ See `docs/SECURITY.md`, `docs/RECOVERY.md`, and `docs/COMMISSIONING.md`.
 ## Current Status
 
 DPN Aqua Labs is an actively developed private DPN Technology platform. The repository contains the operational Windows POS, mobile application, web storefront, aquarium controller firmware, historical release notes, and regression coverage used to evolve the system while preserving existing store functionality.
+
+
+## Project Status
+
+| Item | Current State |
+| --- | --- |
+| Release | **v2.21.7 Desktop · v1.8.3 Mobile** |
+| Development | **Active** |
+| Repository visibility | **Private** |
+| Publisher | **DPN Technology** |
+| Primary stack | Python · PySide6 · Android · MQTT · ESP32 |
+| Roadmap | [View ROADMAP.md](ROADMAP.md) |
+
+## Documentation
+
+- [`docs/FIRST_RUN.md`](docs/FIRST_RUN.md)
+- [`docs/SECURITY.md`](docs/SECURITY.md)
+- [`docs/RECOVERY.md`](docs/RECOVERY.md)
+- [`docs/HARDWARE_ARCHITECTURE.md`](docs/HARDWARE_ARCHITECTURE.md)
+- [`docs/TESTING.md`](docs/TESTING.md)
+- [`RELEASE_NOTES_v2.21.7.md`](RELEASE_NOTES_v2.21.7.md)
+
+## Development Standards
+
+- Keep live credentials, keys, databases, backups, and private operational data out of Git.
+- Update version metadata and documentation together.
+- Add or update regression tests when fixing production defects.
+- Preserve compatibility code until replacement behavior is verified.
+- Document demo/reconstruction behavior separately from production/historical claims.
+
+---
+
+<p align="center"><strong>DPN Technology</strong><br>Developing connected systems, software, operations platforms, and simulation technology.</p>

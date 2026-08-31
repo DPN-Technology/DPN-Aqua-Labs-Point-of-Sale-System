@@ -1,0 +1,55 @@
+name: Bug report
+description: Report a reproducible DPN Aqua Labs defect or regression.
+title: "[Bug] "
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Windows POS
+        - Cash Office / End of Day
+        - Inventory / Purchasing
+        - Aquarium / Maintenance
+        - Store Network / Terminal Command Center
+        - Android Mobile
+        - Mobile Web
+        - Website
+        - AquaNode / MQTT
+        - Installer / Upgrade
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      placeholder: "Desktop v2.21.7 / Mobile v1.8.3"
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. ...
+2. ...
+3. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or screenshots
+      description: Remove customer, employee, payment, credential, and other sensitive data first.

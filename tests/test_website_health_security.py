@@ -18,11 +18,14 @@ class WebsiteHealthSecurityTests(unittest.TestCase):
             if isinstance(node, ast.Constant) and isinstance(node.value, str)
         }
         self.assertIn("Service unavailable", constants)
-        self.assertNotIn("error", {
-            call.func.id
-            for call in ast.walk(health)
-            if isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id == "str"
-        })
+
+        str_calls = [
+            call for call in ast.walk(health)
+            if isinstance(call, ast.Call)
+            and isinstance(call.func, ast.Name)
+            and call.func.id == "str"
+        ]
+        self.assertEqual(str_calls, [])
 
         rendered = ast.unparse(health)
         self.assertIn("_LOG.warning", rendered)

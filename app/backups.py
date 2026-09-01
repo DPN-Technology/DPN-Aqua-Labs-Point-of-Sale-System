@@ -41,6 +41,15 @@ def _snapshot_sqlite(source, target):
     _verify_sqlite(target)
 
 
+def _durable_write(path, payload):
+    """Write bytes and flush them durably while the writable handle is open."""
+    path = Path(path)
+    with path.open("wb") as fh:
+        fh.write(payload)
+        fh.flush()
+        os.fsync(fh.fileno())
+
+
 def create_backup(db_path, destination, key):
     """Create an encrypted, integrity-verified SQLite backup.
 
@@ -66,15 +75,12 @@ def create_backup(db_path, destination, key):
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:
             zf.write(snapshot, arcname="dpn_aqua_labs.db")
 
-        encrypted_tmp.write_bytes(Fernet(key).encrypt(archive.read_bytes()))
-        with encrypted_tmp.open("rb") as fh:
-            os.fsync(fh.fileno())
+        encrypted_payload = Fernet(key).encrypt(archive.read_bytes())
+        _durable_write(encrypted_tmp, encrypted_payload)
 
         final_tmp = destination.with_name(f".{destination.name}.{os.getpid()}.tmp")
         try:
-            final_tmp.write_bytes(encrypted_tmp.read_bytes())
-            with final_tmp.open("rb") as fh:
-                os.fsync(fh.fileno())
+            _durable_write(final_tmp, encrypted_tmp.read_bytes())
             os.replace(final_tmp, destination)
         finally:
             final_tmp.unlink(missing_ok=True)

@@ -1,0 +1,86 @@
+name: Cross-Platform CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  matrix:
+    name: ${{ matrix.os_name }} / Python ${{ matrix.python }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            os_name: Ubuntu
+            python: "3.11"
+          - os: ubuntu-latest
+            os_name: Ubuntu
+            python: "3.12"
+          - os: windows-latest
+            os_name: Windows
+            python: "3.11"
+          - os: windows-latest
+            os_name: Windows
+            python: "3.12"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      QT_QPA_PLATFORM: offscreen
+      DPN_FORCE_LOCAL_DATABASE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+
+      - name: Initialize ephemeral CI environment
+        shell: python
+        run: |
+          import os, secrets, tempfile
+          from pathlib import Path
+          localapp = Path(tempfile.gettempdir()) / "dpn-aqua-ci"
+          localapp.mkdir(parents=True, exist_ok=True)
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as handle:
+              handle.write("DPN_WEB_ADMIN_PASSWORD=Phase4!" + secrets.token_urlsafe(32) + "\n")
+              handle.write("LOCALAPPDATA=" + str(localapp) + "\n")
+
+      - name: Install desktop and website dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install -r website/requirements.txt
+
+      - name: Run portable repository and dependency-stack guard
+        run: python .github/scripts/ci_cross_platform_guard.py
+
+      - name: Compile Python sources
+        run: python -m compileall -q app tools tests website .github/scripts
+
+      - name: Run core regression tests
+        run: python tools/run_tests.py
+
+      - name: Phase 4 matrix summary
+        shell: python
+        run: |
+          import os
+          from pathlib import Path
+          summary = Path(os.environ["GITHUB_STEP_SUMMARY"])
+          with summary.open("a", encoding="utf-8") as handle:
+              handle.write("## DPN Aqua Labs Phase 4 cross-platform CI\n\n")
+              handle.write(f"- OS: {os.environ.get('RUNNER_OS')}\n")
+              handle.write("- Python matrix runtime: passed\n")
+              handle.write("- tracked runtime-state guard: passed\n")
+              handle.write("- website dependency smoke: passed\n")
+              handle.write("- PDF generation smoke: passed\n")
+              handle.write("- Python compile validation: passed\n")
+              handle.write("- core regression tests: passed\n")

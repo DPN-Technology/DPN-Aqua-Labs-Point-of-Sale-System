@@ -11,22 +11,22 @@ permissions:
 
 jobs:
   matrix:
-    name: ${{ matrix.os-name }} / Python ${{ matrix.python }}
+    name: ${{ matrix.os_name }} / Python ${{ matrix.python }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: ubuntu-latest
-            os-name: Ubuntu
+            os_name: Ubuntu
             python: "3.11"
           - os: ubuntu-latest
-            os-name: Ubuntu
+            os_name: Ubuntu
             python: "3.12"
           - os: windows-latest
-            os-name: Windows
+            os_name: Windows
             python: "3.11"
           - os: windows-latest
-            os-name: Windows
+            os_name: Windows
             python: "3.12"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20

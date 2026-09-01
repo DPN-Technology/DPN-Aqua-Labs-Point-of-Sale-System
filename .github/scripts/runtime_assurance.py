@@ -52,6 +52,9 @@ def _integrity(path: Path) -> str:
 
 def main() -> int:
     repo = Path.cwd().resolve()
+    if str(repo) not in sys.path:
+        sys.path.insert(0, str(repo))
+
     with tempfile.TemporaryDirectory(prefix="dpn-aqua-phase3-") as td:
         localappdata = Path(td) / "localappdata"
         localappdata.mkdir(parents=True)

@@ -15,6 +15,7 @@ import os
 SCHEME = "pbkdf2_sha256"
 ITERATIONS = 240_000
 SALT_BYTES = 16
+DIGEST_BYTES = hashlib.sha256().digest_size
 
 
 def validate_pin(pin: str, minimum: int = 4, maximum: int = 20) -> bool:
@@ -46,6 +47,8 @@ def verify_hash(encoded: str, pin: str) -> bool:
             return False
         salt = base64.urlsafe_b64decode(salt_b64.encode("ascii"))
         expected = base64.urlsafe_b64decode(digest_b64.encode("ascii"))
+        if len(salt) != SALT_BYTES or len(expected) != DIGEST_BYTES:
+            return False
         actual = hashlib.pbkdf2_hmac("sha256", str(pin or "").encode("utf-8"), salt, rounds)
         return hmac.compare_digest(actual, expected)
     except Exception:

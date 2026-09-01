@@ -1,3 +1,4 @@
+import base64
 import unittest
 from types import SimpleNamespace
 from pathlib import Path
@@ -14,6 +15,15 @@ class TestEmployeePinSecurity(unittest.TestCase):
         self.assertNotIn("4826",encoded)
         self.assertTrue(verify_hash(encoded,"4826"))
         self.assertFalse(verify_hash(encoded,"4827"))
+
+    def test_malformed_hash_metadata_fails_closed(self):
+        encoded=hash_pin("4826")
+        scheme,rounds,salt,digest=encoded.split("$",3)
+        short_salt=base64.urlsafe_b64encode(b"short").decode("ascii")
+        short_digest=base64.urlsafe_b64encode(b"short").decode("ascii")
+        self.assertFalse(verify_hash("$".join([scheme,rounds,short_salt,digest]),"4826"))
+        self.assertFalse(verify_hash("$".join([scheme,rounds,salt,short_digest]),"4826"))
+        self.assertFalse(verify_hash("$".join([scheme,"999999999",salt,digest]),"4826"))
 
     def test_legacy_verification_and_upgrade(self):
         emp=SimpleNamespace(pin="1234",pin_hash="")

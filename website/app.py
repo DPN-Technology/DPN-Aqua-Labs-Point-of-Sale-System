@@ -87,7 +87,9 @@ def health():
     try:
         with ENGINE.connect() as c:c.exec_driver_sql('SELECT 1')
         return {'ok':True,'service':'DPN Aqua Labs Web Store','version':'2.11.6'}
-    except Exception as ex:return JSONResponse({'ok':False,'error':str(ex)},status_code=503)
+    except Exception as exc:
+        _LOG.warning('Website database health check failed', exc_info=exc)
+        return JSONResponse({'ok':False,'error':'Service unavailable'},status_code=503)
 
 @app.get('/',response_class=HTMLResponse)
 def home(request:Request):

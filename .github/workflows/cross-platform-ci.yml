@@ -33,7 +33,6 @@ jobs:
     env:
       QT_QPA_PLATFORM: offscreen
       DPN_FORCE_LOCAL_DATABASE: "1"
-      LOCALAPPDATA: ${{ runner.temp }}/dpn-aqua-ci
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -44,12 +43,16 @@ jobs:
           python-version: ${{ matrix.python }}
           cache: pip
 
-      - name: Generate ephemeral website admin credential
+      - name: Initialize ephemeral CI environment
         shell: python
         run: |
-          import os, secrets
+          import os, secrets, tempfile
+          from pathlib import Path
+          localapp = Path(tempfile.gettempdir()) / "dpn-aqua-ci"
+          localapp.mkdir(parents=True, exist_ok=True)
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as handle:
               handle.write("DPN_WEB_ADMIN_PASSWORD=Phase4!" + secrets.token_urlsafe(32) + "\n")
+              handle.write("LOCALAPPDATA=" + str(localapp) + "\n")
 
       - name: Install desktop and website dependencies
         run: |

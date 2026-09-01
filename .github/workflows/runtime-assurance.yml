@@ -1,0 +1,88 @@
+name: Runtime & Recovery Assurance
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - ".github/workflows/runtime-assurance.yml"
+      - ".github/scripts/runtime_assurance.py"
+      - "app/db.py"
+      - "app/backups.py"
+      - "app/recovery.py"
+      - "app/auth.py"
+      - "tests/**"
+      - "requirements.txt"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - ".github/workflows/runtime-assurance.yml"
+      - ".github/scripts/runtime_assurance.py"
+      - "app/db.py"
+      - "app/backups.py"
+      - "app/recovery.py"
+      - "app/auth.py"
+      - "tests/**"
+      - "requirements.txt"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runtime-assurance-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  runtime-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      QT_QPA_PLATFORM: offscreen
+      DPN_FORCE_LOCAL_DATABASE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install Aqua runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Validate assurance and recovery sources
+        run: python -m compileall -q .github/scripts/runtime_assurance.py app/backups.py app/recovery.py tests
+
+      - name: Run core regression suite
+        env:
+          LOCALAPPDATA: ${{ runner.temp }}/dpn-aqua-unit
+        run: python tools/run_tests.py
+
+      - name: Run isolated live database, backup, corruption, restore, and restart assurance
+        run: python .github/scripts/runtime_assurance.py
+
+      - name: Reject leaked Aqua runtime state
+        shell: bash
+        run: |
+          leaked="$(git status --porcelain --untracked-files=all | grep -Ei '(^| )(data|backups|logs|runtime_logs|install_logs)/|dpn_aqua_labs\.(db|sqlite|sqlite3)|(^| )\.env$' || true)"
+          test -z "$leaked" || { echo "::error::Runtime assurance leaked Aqua private/runtime state"; echo "$leaked"; exit 1; }
+
+      - name: Phase 3 summary
+        run: |
+          {
+            echo "## DPN Aqua Labs Phase 3 runtime & recovery assurance"
+            echo ""
+            echo "- real local SQLite initialization and durable marker: passed"
+            echo "- SQLite online backup snapshot and integrity verification: passed"
+            echo "- encrypted backup plaintext-exposure check: passed"
+            echo "- clean same-state restart: passed"
+            echo "- corrupt database startup fails without replacement: passed"
+            echo "- wrong backup key rejected without live-state mutation: passed"
+            echo "- atomic verified restore with pre-restore safety copy: passed"
+            echo "- recovered-state restart and marker persistence: passed"
+            echo "- repository runtime-state leak check: passed"
+          } >> "$GITHUB_STEP_SUMMARY"

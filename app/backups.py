@@ -1,5 +1,7 @@
 from pathlib import Path
-import shutil
+import os
+import sqlite3
+import tempfile
 import zipfile
 
 try:
@@ -11,20 +13,70 @@ else:
     _FERNET_IMPORT_ERROR = None
 
 
+def _verify_sqlite(path):
+    """Require a readable SQLite database whose full integrity check passes."""
+    con = sqlite3.connect(f"file:{Path(path).resolve()}?mode=ro", uri=True)
+    try:
+        row = con.execute("PRAGMA integrity_check").fetchone()
+        if not row or str(row[0]).lower() != "ok":
+            raise ValueError("SQLite backup snapshot failed integrity verification")
+    finally:
+        con.close()
+
+
+def _snapshot_sqlite(source, target):
+    """Create a transactionally consistent online SQLite snapshot."""
+    source = Path(source)
+    target = Path(target)
+    if not source.is_file():
+        raise FileNotFoundError(f"SQLite database does not exist: {source}")
+    src = sqlite3.connect(f"file:{source.resolve()}?mode=ro", uri=True)
+    dst = sqlite3.connect(target)
+    try:
+        src.backup(dst)
+        dst.commit()
+    finally:
+        dst.close()
+        src.close()
+    _verify_sqlite(target)
+
+
 def create_backup(db_path, destination, key):
-    """Create an encrypted SQLite backup. Never falls back to plaintext."""
+    """Create an encrypted, integrity-verified SQLite backup.
+
+    The live database is copied through SQLite's online backup API instead of a
+    filesystem copy so a POS write occurring during backup cannot produce a
+    torn or internally inconsistent snapshot. The encrypted artifact is written
+    atomically and plaintext staging files are always removed.
+    """
     if Fernet is None:
         raise RuntimeError("Encrypted backups require the cryptography package.") from _FERNET_IMPORT_ERROR
+
+    db_path = Path(db_path)
     destination = Path(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    tmp = destination.with_suffix(".tmp.db")
-    archive = destination.with_suffix(".zip")
-    try:
-        shutil.copy2(db_path, tmp)
+
+    with tempfile.TemporaryDirectory(prefix="dpn_aqua_backup_", dir=destination.parent) as td:
+        stage = Path(td)
+        snapshot = stage / "dpn_aqua_labs.db"
+        archive = stage / "backup.zip"
+        encrypted_tmp = stage / "backup.enc"
+
+        _snapshot_sqlite(db_path, snapshot)
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:
-            zf.write(tmp, arcname="dpn_aqua_labs.db")
-        destination.write_bytes(Fernet(key).encrypt(archive.read_bytes()))
-    finally:
-        tmp.unlink(missing_ok=True)
-        archive.unlink(missing_ok=True)
+            zf.write(snapshot, arcname="dpn_aqua_labs.db")
+
+        encrypted_tmp.write_bytes(Fernet(key).encrypt(archive.read_bytes()))
+        with encrypted_tmp.open("rb") as fh:
+            os.fsync(fh.fileno())
+
+        final_tmp = destination.with_name(f".{destination.name}.{os.getpid()}.tmp")
+        try:
+            final_tmp.write_bytes(encrypted_tmp.read_bytes())
+            with final_tmp.open("rb") as fh:
+                os.fsync(fh.fileno())
+            os.replace(final_tmp, destination)
+        finally:
+            final_tmp.unlink(missing_ok=True)
+
     return destination

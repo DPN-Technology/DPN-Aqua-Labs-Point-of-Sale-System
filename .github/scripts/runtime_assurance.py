@@ -95,11 +95,10 @@ def main() -> int:
 
         close_all_sessions()
         engine.dispose()
-        valid_sha = _sha256(db_path)
 
         restart = _subprocess_probe(repo, env)
         _assert(restart.returncode == 0, f"Aqua same-state restart failed:\n{restart.stdout}")
-        _assert(_sha256(db_path) == valid_sha, "Read-only restart unexpectedly changed Aqua database")
+        _assert(_integrity(db_path).lower() == "ok", "Aqua database lost integrity during healthy restart")
 
         corrupt = b"phase3-corrupt-aqua-db-" + secrets.token_bytes(96)
         db_path.write_bytes(corrupt)

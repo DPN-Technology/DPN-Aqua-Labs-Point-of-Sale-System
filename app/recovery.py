@@ -56,7 +56,10 @@ def _atomic_replace_verified(candidate, live_db):
         shutil.copy2(candidate, tmp)
         if not verify_sqlite(tmp):
             raise ValueError("Staged restored database failed SQLite integrity verification")
-        with tmp.open("rb") as fh:
+        # Windows requires a writable descriptor for fsync; opening r+b preserves
+        # the staged bytes while allowing a portable durability flush before replace.
+        with tmp.open("r+b") as fh:
+            fh.flush()
             os.fsync(fh.fileno())
         os.replace(tmp, live_db)
     finally:

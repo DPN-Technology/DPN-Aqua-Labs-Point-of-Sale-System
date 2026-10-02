@@ -3,5 +3,5 @@ SQLAlchemy>=2.0.52,<3
 reportlab>=5.0.1,<6
 paho-mqtt>=2.1
 
-cryptography>=43.0
+cryptography>=50.0.1
 psycopg[binary]>=3.3.5,<4

@@ -65,6 +65,13 @@ QMainWindow{{background:qradialgradient(cx:.12,cy:.04,radius:1.18,fx:.12,fy:.04,
 QFrame#side{{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #0A0710,stop:.55 #09090D,stop:1 #10091A);border-right:1px solid #3A2556}}
 QFrame#topbar{{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #100C17,stop:.55 #0E0E14,stop:1 #130D1C);border-bottom:1px solid #36254A}}
 QFrame#fabricbar{{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #170D22,stop:.5 #0B0A10,stop:1 #120A1A);border-bottom:1px solid #2C203A}}
+QFrame#aquaCommand{{background:qradialgradient(cx:.48,cy:.5,radius:.95,fx:.48,fy:.5,stop:0 #25133E,stop:.28 #15101E,stop:.72 #0C0C12,stop:1 #09090D);border-bottom:1px solid #35254A}}
+QLabel#aquaKicker{{color:#A78BFA;font-size:10px;font-weight:900;letter-spacing:1px}}
+QLabel#aquaHero{{color:#FFFFFF;font-size:21px;font-weight:900}}
+QLabel#aquaCopy{{color:#9B96A6;font-size:11px}}
+QFrame#aquaPillar{{background:#111018;border:1px solid #382B49;border-radius:10px}}
+QLabel#aquaPillarKey{{color:#7F758D;font-size:9px;font-weight:800}}
+QLabel#aquaPillarValue{{color:#EDE9FE;font-size:12px;font-weight:900}}
 QLabel#fabricKey{{color:#756A82;font-size:9px;font-weight:800;letter-spacing:1px}}
 QLabel#fabricState{{color:#C4B5FD;font-size:9px;font-weight:900;padding:4px 8px;border:1px solid #3B2A4E;border-radius:6px;background:#100C17}}
 QLabel#fabricLive{{color:#86EFAC;font-size:9px;font-weight:900;padding:4px 8px;border:1px solid #21402D;border-radius:6px;background:#0B1710}}
@@ -221,6 +228,12 @@ class Main(QMainWindow):
 
         content=QWidget();cl=QVBoxLayout(content);cl.setContentsMargins(0,0,0,0);cl.setSpacing(0)
         top=QFrame();top.setObjectName("topbar");tl=QHBoxLayout(top);tl.setContentsMargins(20,10,20,10);crumb=QLabel("DPN Aqua Labs / Retail Operations");crumb.setStyleSheet("font-weight:700");tl.addWidget(crumb);tl.addStretch();self.global_search=QLineEdit();self.global_search.setPlaceholderText("Search products, customers, sales…  Ctrl+K");self.global_search.setMaximumWidth(360);self.global_search.returnPressed.connect(self.global_search_action);tl.addWidget(self.global_search);self.clock=QLabel();tl.addWidget(self.clock);cl.addWidget(top)
+        # DPN VISUAL FABRIC PHASE 4 — AQUA / FLAGSHIP RETAIL + LIFE SUPPORT COMMAND
+        command=QFrame();command.setObjectName("aquaCommand");cmd=QHBoxLayout(command);cmd.setContentsMargins(20,10,20,10);cmd.setSpacing(12)
+        lead=QVBoxLayout();k=QLabel("AQUA OPERATIONS CORE");k.setObjectName("aquaKicker");lead.addWidget(k);h=QLabel("Retail meets life-support operations.");h.setObjectName("aquaHero");lead.addWidget(h);cp=QLabel("POS, inventory, livestock, tanks and store systems remain visible from one operating surface.");cp.setObjectName("aquaCopy");lead.addWidget(cp);cmd.addLayout(lead,2)
+        for key,value in [("REGISTER","POINT OF SALE"),("LIVESTOCK","CARE + INVENTORY"),("TANKS","LIFE SUPPORT"),("STORE","OPERATIONS")]:
+            p=QFrame();p.setObjectName("aquaPillar");pv=QVBoxLayout(p);pv.setContentsMargins(10,7,10,7);a=QLabel(key);a.setObjectName("aquaPillarKey");b=QLabel(value);b.setObjectName("aquaPillarValue");pv.addWidget(a);pv.addWidget(b);cmd.addWidget(p,1)
+        cl.addWidget(command)
         self.stack=QStackedWidget();self.pages={};cl.addWidget(self.stack,1);root_l.addWidget(content,1);self.setCentralWidget(root)
         for n in ["Dashboard","POS","Customers","Orders","Loyalty","Inventory","Livestock","Tanks","Purchasing","Suppliers","Cash Drawer","Returns","Time Clock","End of Day","Reports","Tank Control","Emergency Center","History","Devices","Device Provisioning","Equipment","Thresholds","Alerts","Automation","Notifications","Maintenance","Store Network","Employees","Permissions","Audit Log","System Setup","Backups","Recovery"]:
             self.add(n,self.page(n))

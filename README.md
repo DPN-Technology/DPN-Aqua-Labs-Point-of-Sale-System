@@ -23,6 +23,61 @@
 </p>
 <!-- DPN-REPO-SHOWCASE:END -->
 
+<!-- DPN-REPO-DETAILS:START -->
+
+## Product Architecture
+
+```mermaid
+flowchart LR
+  A[Windows POS] --> B[Retail Operations Core]
+  M[Android / Mobile] --> B
+  W[Self-hosted Web Store] --> B
+  B --> D[(Store Data)]
+  B --> H[Store Hub / Terminals]
+  B --> Q[MQTT / ESP32 Aquarium Control]
+```
+
+## Feature Matrix
+
+| Area | What this repository covers |
+| --- | --- |
+| **Retail** | Register, customers, loyalty, returns, cash-office workflows |
+| **Aquarium** | Tanks, livestock, telemetry, maintenance and thresholds |
+| **Operations** | Purchasing, suppliers, workforce, reporting and store network |
+| **Mobile / Hardware** | Android operations, Store Hub, MQTT and ESP32 |
+
+## Visual Evidence
+
+<table>
+<tr>
+<td align="center"><img src="https://raw.githubusercontent.com/DPN-Technology/DPN-Website/main/assets/projects/aqua-mobile.webp" alt="Mobile operations" width="100%"><br><sub>Mobile operations</sub></td>
+<td align="center"><img src="assets/dpn_aqua_labs_logo.png" alt="Product identity" width="100%"><br><sub>Product identity</sub></td>
+</tr>
+</table>
+
+> Visuals above are repository-native assets or verified project captures already committed within the DPN organization. No synthetic runtime screenshot is presented as a real capture.
+
+## Install & Run
+
+| | |
+| --- | --- |
+| **Primary target** | Windows |
+| **Fast path** | Run `build_windows.bat` or follow `BUILD_WINDOWS_README.txt`. |
+| **Setup reference** | [Open setup documentation](BUILD_WINDOWS_README.txt) |
+
+## Security, Architecture & Release
+
+| Resource | Purpose |
+| --- | --- |
+| [Security policy](SECURITY.md) | Vulnerability reporting, protected-data guidance and security expectations |
+| [Architecture](docs/ARCHITECTURE.md) | System boundaries, major components and engineering model |
+| [Release process](RELEASE_PROCESS.md) | How versioned releases are prepared and validated |
+| [GitHub Releases](https://github.com/DPN-Technology/DPN-Aqua-Labs-Point-of-Sale-System/releases) | Published versions and downloadable release artifacts |
+
+> **Repository presentation rule:** status, release and security claims in this README should stay tied to repository evidence. Visual polish must not imply a capability is production-ready when the underlying project documentation says otherwise.
+
+<!-- DPN-REPO-DETAILS:END -->
+
 <p align="center"><img src="assets/dpn_aqua_labs_logo.png" alt="DPN Aqua Labs Point of Sale System" width="220"></p>
 <h1 align="center">DPN Aqua Labs Point of Sale System</h1>
 

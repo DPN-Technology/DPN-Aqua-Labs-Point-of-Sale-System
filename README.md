@@ -8,15 +8,32 @@
   <img alt="Status" src="https://img.shields.io/badge/Status-Active%20Development-16a34a?style=for-the-badge">
   <img alt="Repository" src="https://img.shields.io/badge/Repository-Private-111827?style=for-the-badge">
   <img alt="Publisher" src="https://img.shields.io/badge/Publisher-DPN%20Technology-6d28d9?style=for-the-badge">
-    <a href="https://github.com/directordiesel/DPN-Aqua-Labs-Point-of-Sale-System/actions/workflows/ci.yml"><img alt="CI Passing" src="https://img.shields.io/badge/CI-PASSING-16a34a?style=for-the-badge"></a>
-  <a href="https://github.com/directordiesel/DPN-Aqua-Labs-Point-of-Sale-System/releases/tag/v2.21.7"><img alt="Latest Release v2.21.7" src="https://img.shields.io/badge/Latest%20Release-v2.21.7-2563eb?style=for-the-badge"></a>
+    <a href="https://github.com/DPN-Technology/DPN-Aqua-Labs-Point-of-Sale-System/actions/workflows/ci.yml"><img alt="CI Passing" src="https://img.shields.io/badge/CI-PASSING-16a34a?style=for-the-badge"></a>
+  <a href="https://github.com/DPN-Technology/DPN-Aqua-Labs-Point-of-Sale-System/releases/tag/v2.21.7"><img alt="Latest Release v2.21.7" src="https://img.shields.io/badge/Latest%20Release-v2.21.7-2563eb?style=for-the-badge"></a>
 </p>
 
 > **Release:** v2.21.7 Desktop · v1.8.3 Mobile  
 > **Technology:** Python · PySide6 · Android · MQTT · ESP32
 
+> **DPN Release Gate:** 🟡 **REVIEW / CHECKS IN PROGRESS**  
+> Release policy: a published release is created only after the repository's required quality gates are green. If no published/latest release exists at that point, the release gate creates the first stable release.
+
+### DPN Quality Control
+
+| Gate | State | Purpose |
+| --- | --- | --- |
+| Build / CI | 🟡 CHECKING | Automated build and regression validation |
+| Security | 🟡 CHECKING | Security baseline and security-gate validation |
+| Runtime Assurance | 🟡 CHECKING | Runtime and operational verification |
+| Supply Chain | 🟡 CHECKING | Dependency and artifact integrity checks |
+| Documentation | 🟢 PRESENT | Core setup, security, recovery, testing and architecture documentation |
+| Release | 🟢 v2.21.7 | Published stable release currently available |
+
+> **Green means release-ready.** A yellow or failed gate blocks a new stable release. This keeps the README status tied to the repository's actual verification state rather than a manually claimed status.
+
+
 ### Quick navigation
-[Overview](#overview) · [Features](#major-capabilities) · [Architecture](#system-architecture) · [Installation](#installation--startup) · [Security](#security) · [Roadmap](ROADMAP.md) · [Release](#download-current-release) · [Documentation](#documentation)
+[Overview](#overview) · [Capabilities](#major-capabilities) · [Architecture](#system-architecture) · [Quality Control](#dpn-quality-control) · [Installation](#installation--startup) · [Security](#security) · [Roadmap](ROADMAP.md) · [Release](#download-current-release) · [Documentation](#documentation)
 
 ## Download Current Release
 
@@ -24,11 +41,11 @@ The current verified release is **v2.21.7**.
 
 | Release Resource | Link |
 | --- | --- |
-| GitHub Release | [DPN Aqua Labs POS v2.21.7](https://github.com/directordiesel/DPN-Aqua-Labs-Point-of-Sale-System/releases/tag/v2.21.7) |
-| Source archive | [`DPN-Aqua-Labs-POS-v2.21.7-source.zip`](https://github.com/directordiesel/DPN-Aqua-Labs-Point-of-Sale-System/releases/download/v2.21.7/DPN-Aqua-Labs-POS-v2.21.7-source.zip) |
-| SHA-256 checksums | [`SHA256SUMS.txt`](https://github.com/directordiesel/DPN-Aqua-Labs-Point-of-Sale-System/releases/download/v2.21.7/SHA256SUMS.txt) |
-| Release manifest | [`RELEASE_MANIFEST.txt`](https://github.com/directordiesel/DPN-Aqua-Labs-Point-of-Sale-System/releases/download/v2.21.7/RELEASE_MANIFEST.txt) |
-| Stable release branch | [`release/v2.21.7`](https://github.com/directordiesel/DPN-Aqua-Labs-Point-of-Sale-System/tree/release/v2.21.7) |
+| GitHub Release | [DPN Aqua Labs POS v2.21.7](https://github.com/DPN-Technology/DPN-Aqua-Labs-Point-of-Sale-System/releases/tag/v2.21.7) |
+| Source archive | [`DPN-Aqua-Labs-POS-v2.21.7-source.zip`](https://github.com/DPN-Technology/DPN-Aqua-Labs-Point-of-Sale-System/releases/download/v2.21.7/DPN-Aqua-Labs-POS-v2.21.7-source.zip) |
+| SHA-256 checksums | [`SHA256SUMS.txt`](https://github.com/DPN-Technology/DPN-Aqua-Labs-Point-of-Sale-System/releases/download/v2.21.7/SHA256SUMS.txt) |
+| Release manifest | [`RELEASE_MANIFEST.txt`](https://github.com/DPN-Technology/DPN-Aqua-Labs-Point-of-Sale-System/releases/download/v2.21.7/RELEASE_MANIFEST.txt) |
+| Stable release branch | [`release/v2.21.7`](https://github.com/DPN-Technology/DPN-Aqua-Labs-Point-of-Sale-System/tree/release/v2.21.7) |
 
 > Release artifacts are generated from the verified release commit by the repository's controlled GitHub Actions release pipeline.
 

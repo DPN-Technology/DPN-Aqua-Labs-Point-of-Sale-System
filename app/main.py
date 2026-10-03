@@ -61,6 +61,24 @@ QSplitter::handle{{background:#22222B;width:1px}}
 QTabWidget::pane{{border:1px solid #292934;border-radius:10px;background:{C}}}
 QTabBar::tab{{background:#121218;color:#AAA8B5;padding:10px 16px;border:1px solid #25252E}}
 QTabBar::tab:selected{{background:#251B3C;color:white;border-bottom:2px solid {P}}}
+QMainWindow{{background:qradialgradient(cx:.12,cy:.04,radius:1.18,fx:.12,fy:.04,stop:0 #211238,stop:.20 #0B0911,stop:.62 #08080B,stop:1 #050507)}}
+QFrame#side{{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #0A0710,stop:.55 #09090D,stop:1 #10091A);border-right:1px solid #3A2556}}
+QFrame#topbar{{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #100C17,stop:.55 #0E0E14,stop:1 #130D1C);border-bottom:1px solid #36254A}}
+QFrame#card,QFrame#panel{{border-color:#382B49}}
+QFrame#card:hover,QFrame#panel:hover{{border-color:#6D4B97}}
+QPushButton{{outline:0}}
+QPushButton:focus{{border:1px solid #A78BFA}}
+QPushButton#primary{{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #A78BFA,stop:.45 {P},stop:1 {P2});border:1px solid #BCA7FF}}
+QPushButton#primary:hover{{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #C4B5FD,stop:.45 #8B5CF6,stop:1 #6D28D9)}}
+QPushButton#nav:checked{{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #33204F,stop:1 #17101F);color:#FFFFFF;border-left:3px solid {P};padding-left:9px}}
+QLineEdit:focus,QComboBox:focus,QDoubleSpinBox:focus,QSpinBox:focus,QDateEdit:focus,QDateTimeEdit:focus{{border:1px solid #A78BFA;background:#12101A}}
+QToolTip{{background:#17111F;color:#F5F3FF;border:1px solid #6747A1;padding:6px}}
+QMenu{{background:#101016;color:#F5F3FF;border:1px solid #382B49;padding:6px}}
+QMenu::item{{padding:7px 22px;border-radius:5px}}
+QMenu::item:selected{{background:#342154;color:white}}
+QStatusBar{{background:#09090D;color:#A1A1AA;border-top:1px solid #29213A}}
+QProgressBar{{background:#0D0D12;border:1px solid #292934;border-radius:7px;text-align:center;color:#F5F3FF}}
+QProgressBar::chunk{{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #6D28D9,stop:.6 #8B5CF6,stop:1 #C4B5FD);border-radius:6px}}
 """
 
 class SetupWizard(QDialog):

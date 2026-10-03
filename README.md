@@ -1,3 +1,16 @@
+<!-- DPN-REPO-HERO:START -->
+<p align="center">
+  <img src=".github/readme-hero.svg" alt="DPN Aqua Labs" width="100%">
+</p>
+
+<p align="center">
+  <img alt="DPN Technology" src="https://img.shields.io/badge/DPN-Technology-111111?style=flat-square&logo=github">
+  <img alt="Development" src="https://img.shields.io/badge/Development-Active-9B5CFF?style=flat-square">
+  <img alt="Organization" src="https://img.shields.io/badge/Organization-DPN--Technology-9B5CFF?style=flat-square">
+</p>
+
+<!-- DPN-REPO-HERO:END -->
+
 <p align="center"><img src="assets/dpn_aqua_labs_logo.png" alt="DPN Aqua Labs Point of Sale System" width="220"></p>
 <h1 align="center">DPN Aqua Labs Point of Sale System</h1>
 

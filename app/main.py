@@ -83,6 +83,16 @@ QMenu::item:selected{{background:#342154;color:white}}
 QStatusBar{{background:#09090D;color:#A1A1AA;border-top:1px solid #29213A}}
 QProgressBar{{background:#0D0D12;border:1px solid #292934;border-radius:7px;text-align:center;color:#F5F3FF}}
 QProgressBar::chunk{{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #6D28D9,stop:.6 #8B5CF6,stop:1 #C4B5FD);border-radius:6px}}
+
+/* DPN VISUAL FABRIC PHASE 3 — AQUA / NATIVE INTERACTION */
+QPushButton:hover{{border-color:#A78BFA;color:#FFFFFF}}
+QPushButton:pressed{{padding-top:9px;padding-bottom:7px}}
+QPushButton#nav:hover{{background:#1D1528;border-left:2px solid #6D4B97;padding-left:10px}}
+QTabBar::tab:hover{{background:#1B1525;color:#FFFFFF;border-color:#4A3564}}
+QTableWidget::item:hover{{background:#21182D}}
+QTableWidget::item:selected{{background:#3B2458;color:#FFFFFF;border-left:2px solid #A78BFA}}
+QHeaderView::section:hover{{background:#21182C;color:#FFFFFF}}
+QComboBox:hover,QLineEdit:hover,QSpinBox:hover,QDoubleSpinBox:hover{{border-color:#5F4778}}
 """
 
 # DPN Visual Fabric Phase 2: shared retail command hierarchy lives in STYLE and the top-level fabric bar.

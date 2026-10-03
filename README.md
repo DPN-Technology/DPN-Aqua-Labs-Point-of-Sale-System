@@ -11,6 +11,18 @@
 
 <!-- DPN-REPO-HERO:END -->
 
+<!-- DPN-REPO-SHOWCASE:START -->
+<p align="center"><img src=".github/repo-showcase.svg" alt="DPN Aqua Labs capabilities" width="100%"></p>
+
+<p align="center">
+  <a href="https://github.com/DPN-Technology/DPN-Aqua-Labs-Point-of-Sale-System/releases"><strong>Releases</strong></a>
+  &nbsp;•&nbsp;
+  <a href="https://github.com/DPN-Technology/DPN-Aqua-Labs-Point-of-Sale-System/issues"><strong>Issues</strong></a>
+  &nbsp;•&nbsp;
+  <a href="https://github.com/DPN-Technology/DPN-Aqua-Labs-Point-of-Sale-System/pulls"><strong>Pull Requests</strong></a>
+</p>
+<!-- DPN-REPO-SHOWCASE:END -->
+
 <p align="center"><img src="assets/dpn_aqua_labs_logo.png" alt="DPN Aqua Labs Point of Sale System" width="220"></p>
 <h1 align="center">DPN Aqua Labs Point of Sale System</h1>
 

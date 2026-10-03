@@ -6,6 +6,14 @@ This repository contains DPN Technology-owned source code and may also depend on
 
 DPN Technology claims ownership only over original DPN-authored code and assets. Third-party packages, frameworks, libraries, tools, actions, fonts, media, and other external components remain subject to their respective upstream licenses and copyright notices.
 
+## Recorded security/build tooling
+
+| Component | Version | License | Purpose | Upstream |
+| --- | --- | --- | --- | --- |
+| Gitleaks | 8.28.0 | MIT | Full-history secret scanning in GitHub Actions | `gitleaks/gitleaks` |
+
+Gitleaks is downloaded as a pinned release asset in CI and its SHA-256 digest is verified before installation.
+
 ## Source of truth
 
 Dependency manifests, lockfiles, build definitions, workflow files, and generated SBOM/license reports are the source of truth for the exact versions used by a build.

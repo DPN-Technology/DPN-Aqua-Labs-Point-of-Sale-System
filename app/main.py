@@ -64,6 +64,10 @@ QTabBar::tab:selected{{background:#251B3C;color:white;border-bottom:2px solid {P
 QMainWindow{{background:qradialgradient(cx:.12,cy:.04,radius:1.18,fx:.12,fy:.04,stop:0 #211238,stop:.20 #0B0911,stop:.62 #08080B,stop:1 #050507)}}
 QFrame#side{{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #0A0710,stop:.55 #09090D,stop:1 #10091A);border-right:1px solid #3A2556}}
 QFrame#topbar{{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #100C17,stop:.55 #0E0E14,stop:1 #130D1C);border-bottom:1px solid #36254A}}
+QFrame#fabricbar{{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #170D22,stop:.5 #0B0A10,stop:1 #120A1A);border-bottom:1px solid #2C203A}}
+QLabel#fabricKey{{color:#756A82;font-size:9px;font-weight:800;letter-spacing:1px}}
+QLabel#fabricState{{color:#C4B5FD;font-size:9px;font-weight:900;padding:4px 8px;border:1px solid #3B2A4E;border-radius:6px;background:#100C17}}
+QLabel#fabricLive{{color:#86EFAC;font-size:9px;font-weight:900;padding:4px 8px;border:1px solid #21402D;border-radius:6px;background:#0B1710}}
 QFrame#card,QFrame#panel{{border-color:#382B49}}
 QFrame#card:hover,QFrame#panel:hover{{border-color:#6D4B97}}
 QPushButton{{outline:0}}
@@ -80,6 +84,8 @@ QStatusBar{{background:#09090D;color:#A1A1AA;border-top:1px solid #29213A}}
 QProgressBar{{background:#0D0D12;border:1px solid #292934;border-radius:7px;text-align:center;color:#F5F3FF}}
 QProgressBar::chunk{{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #6D28D9,stop:.6 #8B5CF6,stop:1 #C4B5FD);border-radius:6px}}
 """
+
+# DPN Visual Fabric Phase 2: shared retail command hierarchy lives in STYLE and the top-level fabric bar.
 
 class SetupWizard(QDialog):
     def __init__(self,parent=None):

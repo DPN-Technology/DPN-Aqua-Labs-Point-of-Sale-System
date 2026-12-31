@@ -40,7 +40,11 @@ jobs:
             sdkmanager="$(find "${ANDROID_HOME}/cmdline-tools" -type f -name sdkmanager -perm -u+x | sort | tail -n1)"
           fi
           [[ -x "$sdkmanager" ]] || { echo "::error::Android sdkmanager was not found under ANDROID_HOME"; exit 1; }
+          # sdkmanager closes its input after consuming the licenses; disable
+          # pipefail for this pipeline so yes(1)'s expected SIGPIPE is ignored.
+          set +o pipefail
           yes | "$sdkmanager" --licenses >/dev/null
+          set -o pipefail
           "$sdkmanager" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Download and verify Gradle 9.6.0

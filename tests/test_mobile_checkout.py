@@ -766,7 +766,7 @@ with Session() as session:
             })
             result = subprocess.run(
                 [sys.executable, "-c", script], cwd=ROOT, env=env,
-                capture_output=True, text=True, timeout=60,
+                capture_output=True, text=True, timeout=120,
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 

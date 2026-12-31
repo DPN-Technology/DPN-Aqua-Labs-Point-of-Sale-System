@@ -58,6 +58,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
+          python -m pip install -r website/requirements.txt
 
       - name: Validate assurance and recovery sources
         run: python -m compileall -q .github/scripts/runtime_assurance.py app/backups.py app/recovery.py tests

@@ -442,6 +442,7 @@ DPN Aqua Labs is an actively developed private DPN Technology platform. The repo
 
 ## Documentation
 
+- [`docs/PROJECT_STRUCTURE.md`](docs/PROJECT_STRUCTURE.md) — repository layout, module ownership, and refactoring guidance.
 - [`docs/FIRST_RUN.md`](docs/FIRST_RUN.md)
 - [`docs/SECURITY.md`](docs/SECURITY.md)
 - [`docs/RECOVERY.md`](docs/RECOVERY.md)

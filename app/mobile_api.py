@@ -838,6 +838,7 @@ class MobileHandler(BaseHTTPRequestHandler):
                 if payment=="CASH":
                     cs=s.query(CashSession).join(CashSessionTerminal,CashSessionTerminal.cash_session_id==CashSession.id).filter(CashSessionTerminal.node_id==device["node_id"],CashSession.status=="OPEN").first()
                     if not cs:raise ValueError("Open a mobile drawer before accepting cash")
+                    cs=_lock_open_cash_session(s,cs.id)
                 tender=_finite_cash_amount(b["tendered"] if "tendered" in b and b.get("tendered") is not None else total)
                 if tender<0:raise ValueError("Cash tendered cannot be negative")
                 if payment=="CASH" and tender+0.001<total:raise ValueError("Cash tendered is less than the amount due")

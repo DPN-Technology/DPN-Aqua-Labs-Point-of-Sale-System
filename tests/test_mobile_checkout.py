@@ -320,6 +320,46 @@ finally:
 """
         self._run_isolated(script)
 
+    def test_mobile_cash_checkout_locks_the_open_drawer(self):
+        script = """
+from unittest.mock import patch
+from app.db import CashSession, CashSessionTerminal, Employee, Product, Session, init_db
+from app import mobile_api
+
+init_db()
+with Session() as session:
+    employee = Employee(username='cashier', name='Cashier', role='Cashier')
+    product = Product(sku='CASH', barcode='CASH', name='Cash item', category='Test', price=10, quantity=5)
+    session.add_all([employee, product])
+    session.flush()
+    employee_id = employee.id
+    product_id = product.id
+    drawer = CashSession(employee_id=employee_id, opening=100, status='OPEN')
+    session.add(drawer)
+    session.flush()
+    session.add(CashSessionTerminal(cash_session_id=drawer.id, node_id='qa-terminal', node_name='QA Terminal'))
+    session.commit()
+
+class Handler:
+    def _need(self, employee, permission): assert permission == 'pos'
+    def _send(self, status, body): return status, body
+
+locked=[]
+original=mobile_api._lock_open_cash_session
+def tracking_lock(session, drawer_id):
+    locked.append(drawer_id)
+    return original(session, drawer_id)
+
+with patch.object(mobile_api, '_lock_open_cash_session', side_effect=tracking_lock):
+    response=mobile_api.MobileHandler._post_api(Handler(), '/api/v1/register/checkout',
+        {'items':[{'product_id':product_id,'quantity':1}],'payment_method':'CASH','tendered':100},
+        {'node_id':'qa-terminal','name':'QA Terminal'}, {'id':employee_id,'role':'Cashier'})
+    assert response[0] == 200
+
+assert locked, 'Cash checkout did not lock the open drawer'
+"""
+        self._run_isolated(script)
+
     def test_repeated_product_lines_match_sale_and_inventory(self):
         script = """
 from app.db import Employee, Product, Sale, SaleItem, Session, init_db

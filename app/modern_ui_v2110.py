@@ -25,8 +25,8 @@ from PySide6.QtWidgets import (
 from .config import load as load_config
 from .db import (
     Alert, Audit, BreakEntry, CashSession, CashSessionTerminal, CashTenderAudit, Device, Employee,
-    EmployeeShift, EndOfDay, EndOfDayPostClaim, EndOfDayDetail, EndOfDayDrawerSnapshot, Livestock, MaintenanceSchedule,
-    MaintenanceWorkOrder, Product, Reading, Return, Sale, SaleItem, Session,
+    EmployeeShift, EndOfDay, EndOfDayPostClaim, EndOfDayDetail, EndOfDayDrawerSnapshot, Livestock, MaintenanceSchedule, StoreRevision,
+    MaintenanceWorkOrder, Product, Reading, Return, Sale, SaleItem, Session, DATABASE_MODE,
     SpecialOrder, Tank, Threshold, TimeClockRequest, TimeEntry,
 )
 from .modern_ui import _dialog_shell
@@ -306,7 +306,13 @@ def v2110_post_eod(self):
     start,end=readiness["start"],readiness["end"]
     with Session() as s:
         # Recheck inside the posting path so a drawer/shift cannot reopen between refresh and POST.
+        revision_query=s.query(StoreRevision).filter_by(id=1)
+        revision_row=revision_query.with_for_update().first() if DATABASE_MODE=='network' else revision_query.first()
         current=build_readiness(today)
+        if revision_row and int(revision_row.revision or 0)!=int(readiness.get("store_revision",0)):
+            QMessageBox.critical(self,"END OF DAY BLOCKED","Store data changed after the readiness check. Refresh and verify the closeout before posting.");return
+        if int(current.get("store_revision",0))!=int(readiness.get("store_revision",0)):
+            QMessageBox.critical(self,"END OF DAY BLOCKED","Store data changed while posting was prepared. Refresh and verify the closeout before posting.");return
         if current["blockers"]:
             QMessageBox.critical(self,"END OF DAY BLOCKED","Store readiness changed while posting. Refresh the page and resolve the new blocker(s).");return
         claimed=s.execute(text('INSERT INTO end_of_day_post_claims (business_date) VALUES (:business_date) ON CONFLICT (business_date) DO NOTHING'),{'business_date':today.isoformat()}).rowcount

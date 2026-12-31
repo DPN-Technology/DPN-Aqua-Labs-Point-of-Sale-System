@@ -16,7 +16,7 @@ from sqlalchemy import and_, func, or_
 
 from .db import (
     Alert, BreakEntry, CashSession, CashSessionTerminal, CashTenderAudit, CashSafeDrop,
-    EndOfDay, MaintenanceWorkOrder, PaymentRecord, Return, Sale, SafeCashCount, SafeCashTransaction, Session,
+    EndOfDay, MaintenanceWorkOrder, PaymentRecord, Return, Sale, SafeCashCount, SafeCashTransaction, Session, StoreRevision,
     SpecialOrder, TimeClockRequest, TimeEntry,
 )
 from .returns_cash_office import drawer_metrics as cash_office_drawer_metrics, safe_cash_balance, deposit_custody_balance
@@ -48,6 +48,8 @@ def build_readiness(business_date: date | str) -> dict:
     business_date_str = start.date().isoformat()
     with Session() as s:
         existing = s.query(EndOfDay).filter_by(business_date=business_date_str).first()
+        revision_row = s.query(StoreRevision).filter_by(id=1).first()
+        store_revision = int(revision_row.revision or 0) if revision_row else 0
 
         # Any drawer that crossed into the business day is part of the close.
         drawers = s.query(CashSession).filter(
@@ -198,6 +200,7 @@ def build_readiness(business_date: date | str) -> dict:
     warnings = [x for x in checks if x["severity"] == "WARNING" and not x["passed"]]
     return {
         "business_date": business_date_str,
+        "store_revision": store_revision,
         "start": start,
         "end": end,
         "checks": checks,
@@ -232,6 +235,7 @@ def readiness_json(readiness: dict) -> str:
     """Serialize the immutable non-datetime readiness snapshot for an EOD row."""
     payload = {
         "business_date": readiness.get("business_date"),
+        "store_revision": readiness.get("store_revision", 0),
         "checks": readiness.get("checks") or [],
         "blocker_count": len(readiness.get("blockers") or []),
         "warning_count": len(readiness.get("warnings") or []),

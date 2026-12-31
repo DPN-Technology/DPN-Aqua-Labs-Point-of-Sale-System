@@ -1106,6 +1106,30 @@ with Session() as session:
 """
         self._run_isolated(script)
 
+    def test_store_revision_changes_when_closeout_data_mutates(self):
+        script = """
+from datetime import date
+from app.db import Employee, Product, Session, init_db
+from app.end_of_day import build_readiness
+
+init_db()
+with Session() as session:
+    employee = Employee(username='qa', name='QA', role='Manager')
+    product = Product(sku='EOD', barcode='EOD', name='EOD item', category='Test', price=10, quantity=1)
+    session.add_all([employee, product])
+    session.commit()
+
+initial = build_readiness(date.today())
+with Session() as session:
+    product = session.query(Product).filter_by(sku='EOD').one()
+    product.quantity = 0
+    session.commit()
+changed = build_readiness(date.today())
+
+assert initial['store_revision'] != changed['store_revision']
+"""
+        self._run_isolated(script)
+
     def test_failed_end_of_day_post_rolls_back_claim_and_can_retry(self):
         script = """
 from pathlib import Path

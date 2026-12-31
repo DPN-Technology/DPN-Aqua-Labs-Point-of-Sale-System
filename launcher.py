@@ -196,9 +196,9 @@ def main():
         _mobile_api_thread=_ensure_mobile_api()
         from app.db import init_db
         from PySide6.QtWidgets import QApplication, QMessageBox, QDialog
-        from app.main import FirstRunAdmin, Login, Main
 
         init_db()
+        from app.main import FirstRunAdmin, Login, Main
         app = QApplication(sys.argv)
         # Run maintenance generation on a standalone store, or when this GUI
         # process had to start the built-in Hub itself. If an already-running

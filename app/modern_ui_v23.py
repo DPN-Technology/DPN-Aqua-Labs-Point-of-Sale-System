@@ -119,7 +119,8 @@ def pos_v23(self):
     hw=QFrame();hw.setObjectName("v2109Hardware");hh=QHBoxLayout(hw);hh.setContentsMargins(12,8,12,8)
     st,sok=scanner_status(self.config);self.v2109_scanner_status=QLabel(st);self.v2109_scanner_status.setObjectName("v23Good" if sok else "v23Warn");hh.addWidget(self.v2109_scanner_status)
     pt,pok=payment_status(self.config);self.v2109_payment_status=QLabel(pt);self.v2109_payment_status.setObjectName("v23Good" if pok else "v23Warn");hh.addWidget(self.v2109_payment_status);hh.addStretch()
-    setup=QPushButton("Hardware Setup");setup.setToolTip("Configure barcode scanner and card-reader integration for this workstation");setup.clicked.connect(self.edit_retail_hardware_settings);hh.addWidget(setup);l.addWidget(hw)
+    setup=QPushButton("Hardware Setup");setup.setToolTip("Configure barcode scanner and card-reader integration for this workstation");setup.clicked.connect(self.edit_retail_hardware_settings);hh.addWidget(setup)
+    diagnostics=QPushButton("Hardware Diagnostics");diagnostics.setToolTip("View read-only register device status and run explicit hardware tests");diagnostics.clicked.connect(self.open_hardware_diagnostics);hh.addWidget(diagnostics);l.addWidget(hw)
 
     split=QSplitter(Qt.Horizontal);split.setChildrenCollapsible(False)
 

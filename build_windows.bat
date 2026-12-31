@@ -162,6 +162,8 @@ echo.
 echo [2/8] Installing pinned build/runtime dependencies...
 "%PYTHON%" %PYTHON_ARGS% tools\build_stream.py --log "%DPN_BUILD_LOG%" -- "%VPY%" -m pip install --prefer-binary --retries 5 --timeout 60 -r "%CD%\requirements.txt"
 if errorlevel 1 goto :test_fail
+"%PYTHON%" %PYTHON_ARGS% tools\build_stream.py --log "%DPN_BUILD_LOG%" -- "%VPY%" -m pip install --prefer-binary --retries 5 --timeout 60 -r "%CD%\website\requirements.txt"
+if errorlevel 1 goto :test_fail
 "%PYTHON%" %PYTHON_ARGS% tools\build_stream.py --log "%DPN_BUILD_LOG%" -- "%VPY%" -m pip install --prefer-binary --retries 5 --timeout 60 "pyinstaller>=6.11,<7"
 if errorlevel 1 goto :test_fail
 
@@ -331,8 +333,8 @@ xcopy "%CD%\controller_firmware" "%RELEASE%\Controller Firmware\" /E /I /H /Y >n
 
 rem v2.14: ship native Android project + one-click APK builder.
 mkdir "%RELEASE%\Mobile Android" >nul 2>&1
-xcopy "%CD%\mobile_android" "%RELEASE%\Mobile Android\" /E /I /H /Y >nul
-if errorlevel 1 goto :package_fail
+robocopy "%CD%\mobile_android" "%RELEASE%\Mobile Android" /E /XD .gradle build intermediates outputs /XF *.apk *.aab >nul
+if errorlevel 8 goto :package_fail
 copy /Y "%CD%\MOBILE_ANDROID_SETUP.md" "%RELEASE%\Mobile Android\MOBILE_ANDROID_SETUP.md" >nul
 copy /Y "%CD%\MOBILE_UI_v2.18.0.md" "%RELEASE%\Mobile Android\MOBILE_UI_v2.18.0.md" >nul
 copy /Y "%CD%\MOBILE_COMMAND_CENTER_v2.21.0.md" "%RELEASE%\Mobile Android\MOBILE_COMMAND_CENTER_v2.21.0.md" >nul

@@ -24,11 +24,20 @@ Do **not** expose PostgreSQL port 5432 to the Internet. Only expose the website 
 ## POS integration
 
 - Product quantities and prices are read live from the POS database.
+- A product is available online only when both the shared product and its website profile are active; a missing website profile does not override an inactive shared product.
 - Product images come from the POS `ProductAsset` records.
 - Website checkout creates a `WebsiteOrder` and reserves stock transactionally.
+- Website checkout uses a per-tab retry key to avoid repeating the same order after a lost response. See the [website orders API](docs/api/WEBSITE_ORDERS.md) for client and recovery limits.
+- Guest checkout creates a separate customer record for each order. Contact details alone do not authenticate an existing customer, so matching records are not automatically linked or updated; staff may need to reconcile duplicate customer records.
+- Repeated lines for the same product are combined before checking stock and calculating the order.
+- Website tax uses the website administrator's percentage rate and applies only to products marked taxable. Cart and checkout show a pre-tax subtotal; the order confirmation shows the recorded tax and total.
+- Online orders require positive whole-number quantities and an enabled pickup or shipping method. Disabling both methods prevents checkout.
+- Website, mobile, and desktop checkout use conditional stock updates in their transactions. Concurrent checkout tests cover a shared local SQLite store; other stock-changing workflows and PostgreSQL concurrency require separate validation.
 - The POS receives orders in **Store Ops → Online Orders**.
 - Marking an order **Ready** updates the website order status.
 - **Complete / Paid** creates a normal POS `Sale`, so the transaction appears in POS sales reporting.
+- Cash pickup requires an open drawer and records tender, change, and variance against it. Card pickup and online payment require a reference for an already-approved external payment; the POS does not process that payment through this workflow. Other payments require explicit operator confirmation.
+- For an older completed card or online order with no payment record, an authorized manager can select **Record External Payment Reference** after verifying the external approval. Existing payment records are not overwritten. Do not enter card numbers or security codes.
 - **Cancel & Restore Stock** returns reserved quantities to inventory.
 - Website admin inventory edits increment StoreRevision so POS terminals refresh from the central database.
 

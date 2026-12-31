@@ -11,24 +11,26 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
 import mimetypes
 import os
 import secrets
 import socket
 import threading
 import time
+import uuid
 from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, text
 
 from .auth import verify_employee_pin
-from .retail import calculate_sale_totals, normalize_redemption, points_earned, redemption_value, retail_settings, tier_for_points
+from .retail import calculate_sale_totals, normalize_redemption, points_earned, positive_quantity, redemption_value, retail_settings, tier_for_points
 from .config import load as load_config
 from .returns_cash_office import (
-    deposit_custody_balance, drawer_metrics, post_deposit_drop,
+    _finite_cash_amount, _lock_cash_terminal, _lock_open_cash_session, deposit_custody_balance, drawer_metrics, post_deposit_drop,
     post_safe_cash_adjustment, prepare_bank_deposit, process_exchange,
     process_livestock_guarantee, process_return, record_safe_cash_count,
     return_drawer_to_safe, returnable_lines, safe_cash_balance,
@@ -36,7 +38,7 @@ from .returns_cash_office import (
 )
 from .db import (
     Session, Employee, Product, Customer, CustomerProfile, Sale, SaleItem,
-    PaymentRecord, CashSession, CashSessionTerminal, CashTenderAudit,
+    PaymentRecord, MobileCheckoutSubmission, CashSession, CashSessionTerminal, CashTenderAudit,
     PurchaseOrder, PurchaseItem, PurchaseReceipt, PurchaseReceiptItem,
     Supplier, SupplierProduct, InventoryCount, StockAdjustment, HeldSale,
     HeldSaleItem, Livestock, Tank, Reading, SensorMeasurement, Alert,
@@ -54,6 +56,22 @@ _SESSIONS: dict[str, dict] = {}
 _SESSION_LOCK = threading.RLock()
 MOBILE_APP_VERSION = "1.8.3"
 MANAGER_APPROVAL_ROLES = {"Admin","Administrator","Owner","Owner / Executive","General Manager","Store Manager","Operations Manager","Manager","Sales Lead"}
+
+def _mobile_discount(value):
+    try:discount=float(value or 0)
+    except (TypeError,ValueError,OverflowError):raise ValueError('Discount must be a finite number') from None
+    if not math.isfinite(discount):raise ValueError('Discount must be a finite number')
+    return max(0.0,min(100.0,discount))
+
+def _mobile_register_cart(session, lines):
+    cart={}
+    for row in lines:
+        product=session.get(Product,int(row.get("product_id") or 0));quantity=positive_quantity(row.get("quantity",1))
+        if not product or not product.active:raise ValueError("Cart contains an unavailable product")
+        quantity+=cart.get(product.id,{}).get("qty",0)
+        if product.quantity<quantity:raise ValueError(f"Not enough stock for {product.name}")
+        cart[product.id]={"p":product,"qty":quantity}
+    return cart
 
 def _mobile_cash_settings():
     cfg=load_config()
@@ -379,7 +397,7 @@ class MobileHandler(BaseHTTPRequestHandler):
         try:return self._get_api(path,q,device,emp)
         except PermissionError as exc:return self._error(403,str(exc))
         except Exception as exc:
-            _LOG.exception("Mobile GET failed %s",path);return self._error(500,str(exc))
+            _LOG.error("Mobile GET failed (%s)",type(exc).__name__);return self._error(500,"Unable to load data. Verify the store connection and try again.")
 
     def do_POST(self):
         path,q=self._route();body=_json_body(self)
@@ -397,7 +415,7 @@ class MobileHandler(BaseHTTPRequestHandler):
         except PermissionError as exc:return self._error(403,str(exc))
         except ValueError as exc:return self._error(400,str(exc))
         except Exception as exc:
-            _LOG.exception("Mobile POST failed %s",path);return self._error(500,str(exc))
+            _LOG.error("Mobile POST failed (%s)",type(exc).__name__);return self._error(500,"The request result could not be confirmed. Verify its status before trying again.")
 
     def _static(self,rel):
         rel=rel or "index.html"
@@ -780,30 +798,36 @@ class MobileHandler(BaseHTTPRequestHandler):
                 if not name:raise ValueError("Customer name is required")
                 c=Customer(name=name,phone=str(b.get("phone") or ""),email=str(b.get("email") or ""),notes=str(b.get("notes") or ""));s.add(c);s.flush();_audit(s,emp["id"],"MOBILE_CUSTOMER_CREATE",f"Created customer {c.name}");s.commit();return self._send(200,{"ok":True,"id":c.id})
             if path=="/api/v1/register/open-drawer":
-                self._need(emp,"cash");existing=s.query(CashSession).join(CashSessionTerminal,CashSessionTerminal.cash_session_id==CashSession.id).filter(CashSessionTerminal.node_id==device["node_id"],CashSession.status=="OPEN").first()
+                self._need(emp,"cash");_lock_cash_terminal(s,device["node_id"]);existing=s.query(CashSession).join(CashSessionTerminal,CashSessionTerminal.cash_session_id==CashSession.id).filter(CashSessionTerminal.node_id==device["node_id"],CashSession.status=="OPEN").first()
                 if existing:raise ValueError("This mobile terminal already has an open drawer")
-                cs=CashSession(employee_id=emp["id"],opening=float(b.get("opening") or 0),status="OPEN",opened_at=datetime.now());s.add(cs);s.flush();s.add(CashSessionTerminal(cash_session_id=cs.id,node_id=device["node_id"],node_name=device["name"]));_audit(s,emp["id"],"MOBILE_DRAWER_OPEN",f"{device['node_id']} opening ${cs.opening:.2f}");s.commit();return self._send(200,{"ok":True,"drawer_id":cs.id})
+                opening=_finite_cash_amount(b.get("opening") or 0)
+                if opening<0:raise ValueError("Opening cash cannot be negative")
+                cs=CashSession(employee_id=emp["id"],opening=opening,status="OPEN",opened_at=datetime.now());s.add(cs);s.flush();s.add(CashSessionTerminal(cash_session_id=cs.id,node_id=device["node_id"],node_name=device["name"]));_audit(s,emp["id"],"MOBILE_DRAWER_OPEN",f"{device['node_id']} opening ${cs.opening:.2f}");s.commit();return self._send(200,{"ok":True,"drawer_id":cs.id})
             if path=="/api/v1/register/quote":
-                self._need(emp,"pos");lines=b.get("items") or [];customer_id=int(b.get("customer_id") or 0) or None;discount_pct=max(0.0,min(100.0,float(b.get("discount_pct") or 0)));cart={};subtotal=0.0
-                for row in lines:
-                    p=s.get(Product,int(row.get("product_id") or 0));qty=max(1,int(row.get("quantity") or 1))
-                    if not p or not p.active:raise ValueError("Cart contains an unavailable product")
-                    if p.quantity<qty:raise ValueError(f"Not enough stock for {p.name}")
-                    cart[p.id]={"p":p,"qty":qty};subtotal+=float(p.price or 0)*qty
+                self._need(emp,"pos");lines=b.get("items") or [];customer_id=int(b.get("customer_id") or 0) or None;discount_pct=_mobile_discount(b.get("discount_pct"));cart=_mobile_register_cart(s,lines)
+                subtotal=sum(float(item["p"].price or 0)*item["qty"] for item in cart.values())
                 settings=retail_settings(s);acct=s.query(CustomerAccount).filter_by(customer_id=customer_id).first() if customer_id else None;requested=max(0,int(b.get("redeem_points") or 0));eligible=max(0.0,subtotal*(1.0-discount_pct/100.0));used,value=normalize_redemption(requested,int(acct.loyalty_points or 0) if acct else 0,eligible,settings);totals=calculate_sale_totals(cart,discount_pct,settings,bool(acct.tax_exempt) if acct else False,value);earned=points_earned(totals.total,settings) if customer_id else 0
-                return self._send(200,{"ok":True,"quote":{"subtotal":round(totals.subtotal,2),"discount":round(totals.discount,2),"loyalty_discount":value,"tax":round(totals.tax,2),"total":round(totals.total,2),"loyalty_redeemed":used,"loyalty_earned":earned}})
+                return self._send(200,{"ok":True,"quote":{"subtotal":round(totals.subtotal,2),"discount":round(totals.discount,2),"loyalty_discount":value,"tax":round(totals.tax,2),"total":round(totals.total,2),"loyalty_redeemed":used,"loyalty_earned":earned,"checkout_idempotency":True}})
             if path=="/api/v1/register/checkout":
-                self._need(emp,"pos");lines=b.get("items") or []
+                self._need(emp,"pos");submission=None;key=b.get("idempotency_key")
+                if key is not None:
+                    try:key=str(uuid.UUID(key))
+                    except (ValueError,TypeError,AttributeError):raise ValueError("Invalid checkout request key")
+                    fingerprint=hashlib.sha256(json.dumps(b,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode('utf-8')).hexdigest()
+                    inserted=s.execute(text('INSERT INTO mobile_checkout_submissions (idempotency_key, request_fingerprint, node_id, employee_id, response_json) VALUES (:key, :fingerprint, :node_id, :employee_id, :response) ON CONFLICT (idempotency_key) DO NOTHING'),{'key':key,'fingerprint':fingerprint,'node_id':device['node_id'],'employee_id':emp['id'],'response':''}).rowcount
+                    submission=s.get(MobileCheckoutSubmission,key)
+                    if inserted==0:
+                        if not submission or submission.node_id!=device['node_id'] or submission.employee_id!=emp['id'] or submission.request_fingerprint!=fingerprint:raise ValueError("Checkout request key was already used for a different request")
+                        if not submission.sale_id or not submission.response_json:raise ValueError("Sale outcome is unavailable; verify the sale before retrying")
+                        return self._send(200,json.loads(submission.response_json))
+                    if inserted!=1 or not submission:raise ValueError("Checkout request could not be recorded")
+                lines=b.get("items") or []
                 if not lines:raise ValueError("Cart is empty")
-                payment=str(b.get("payment_method") or "CARD_EXTERNAL").upper();customer_id=int(b.get("customer_id") or 0) or None;discount_pct=max(0.0,min(100.0,float(b.get("discount_pct") or 0)))
+                payment=str(b.get("payment_method") or "CARD_EXTERNAL").upper();customer_id=int(b.get("customer_id") or 0) or None;discount_pct=_mobile_discount(b.get("discount_pct"))
                 customer=s.get(Customer,customer_id) if customer_id else None
                 if customer_id and (not customer or customer.name=="Walk-In Customer"):raise ValueError("Selected customer account is unavailable")
-                subtotal=0.0;prepared=[];cart={}
-                for row in lines:
-                    p=s.get(Product,int(row.get("product_id") or 0));qty=max(1,int(row.get("quantity") or 1))
-                    if not p or not p.active:raise ValueError("Cart contains an unavailable product")
-                    if p.quantity<qty:raise ValueError(f"Not enough stock for {p.name}")
-                    price=float(p.price);subtotal+=price*qty;prepared.append((p,qty,price));cart[p.id]={"p":p,"qty":qty}
+                cart=_mobile_register_cart(s,lines);prepared=[(item["p"],item["qty"],float(item["p"].price)) for item in cart.values()]
+                subtotal=sum(price*qty for _,qty,price in prepared)
                 settings=retail_settings(s);acct=None;requested_points=max(0,int(b.get("redeem_points") or 0));redeemed_points=0;loyalty_discount=0.0
                 if customer_id:
                     aq=s.query(CustomerAccount).filter_by(customer_id=customer_id);acct=aq.with_for_update().first() if hasattr(aq,'with_for_update') else aq.first()
@@ -814,10 +838,15 @@ class MobileHandler(BaseHTTPRequestHandler):
                 if payment=="CASH":
                     cs=s.query(CashSession).join(CashSessionTerminal,CashSessionTerminal.cash_session_id==CashSession.id).filter(CashSessionTerminal.node_id==device["node_id"],CashSession.status=="OPEN").first()
                     if not cs:raise ValueError("Open a mobile drawer before accepting cash")
-                tender=float(b["tendered"] if "tendered" in b and b.get("tendered") is not None else total)
+                    cs=_lock_open_cash_session(s,cs.id)
+                tender=_finite_cash_amount(b["tendered"] if "tendered" in b and b.get("tendered") is not None else total)
+                if tender<0:raise ValueError("Cash tendered cannot be negative")
                 if payment=="CASH" and tender+0.001<total:raise ValueError("Cash tendered is less than the amount due")
+                for p,qty,_ in sorted(prepared,key=lambda item:item[0].id):
+                    reserved=s.query(Product).filter(Product.id==p.id,Product.quantity>=qty).update({Product.quantity:Product.quantity-qty},synchronize_session=False)
+                    if reserved!=1:raise ValueError(f"Not enough stock for {p.name}")
                 sale=Sale(employee_id=emp["id"],customer_id=customer_id,subtotal=subtotal,discount=discount,tax=tax,total=total,tendered=tender,change_due=max(0,tender-total),payment_method=payment,status="COMPLETED",created_at=datetime.now(),loyalty_points_earned=earned_points,loyalty_points_redeemed=redeemed_points,loyalty_discount=loyalty_discount);s.add(sale);s.flush()
-                for p,qty,price in prepared:p.quantity-=qty;s.add(SaleItem(sale_id=sale.id,product_id=p.id,quantity=qty,unit_price=price,discount=discount*(price*qty/subtotal) if subtotal else 0))
+                for p,qty,price in prepared:s.add(SaleItem(sale_id=sale.id,product_id=p.id,quantity=qty,unit_price=price,discount=discount*(price*qty/subtotal) if subtotal else 0))
                 if acct:
                     # Same transaction as the sale: points cannot be redeemed twice or awarded without a recorded sale.
                     if redeemed_points:
@@ -832,11 +861,16 @@ class MobileHandler(BaseHTTPRequestHandler):
                     external=str(b.get("external_id") or "").strip()
                     if not external:raise ValueError("External card/payment reference is required")
                     s.add(PaymentRecord(sale_id=sale.id,provider="Mobile External Terminal",status="APPROVED",amount=total,request_id=f"MOB-{sale.id}",external_id=external,auth_code=str(b.get("auth_code") or ""),message="Approved outside Aqua Labs; no card data stored"))
-                _audit(s,emp["id"],"MOBILE_SALE",f"Sale {sale.id} ${total:.2f} {payment} on {device['node_id']}; loyalty -{redeemed_points} +{earned_points}");s.commit();return self._send(200,{"ok":True,"sale_id":sale.id,"subtotal":subtotal,"discount":discount,"loyalty_discount":loyalty_discount,"tax":tax,"total":total,"change_due":sale.change_due,"loyalty_redeemed":redeemed_points,"loyalty_earned":earned_points,"loyalty_balance":int(acct.loyalty_points or 0) if acct else 0})
+                response={"ok":True,"sale_id":sale.id,"subtotal":subtotal,"discount":discount,"loyalty_discount":loyalty_discount,"tax":tax,"total":total,"change_due":sale.change_due,"loyalty_redeemed":redeemed_points,"loyalty_earned":earned_points,"loyalty_balance":int(acct.loyalty_points or 0) if acct else 0}
+                if submission:submission.sale_id=sale.id;submission.response_json=json.dumps(response,separators=(',',':'))
+                _audit(s,emp["id"],"MOBILE_SALE",f"Sale {sale.id} ${total:.2f} {payment} on {device['node_id']}; loyalty -{redeemed_points} +{earned_points}");s.commit();return self._send(200,response)
             if path=="/api/v1/register/close-drawer":
                 self._need(emp,"cash");cs=s.query(CashSession).join(CashSessionTerminal,CashSessionTerminal.cash_session_id==CashSession.id).filter(CashSessionTerminal.node_id==device["node_id"],CashSession.status=="OPEN").order_by(CashSession.id.desc()).first()
                 if not cs:raise ValueError("No open mobile drawer")
-                metrics=drawer_metrics(s,cs);expected=float(metrics["expected"]);counted=float(b.get("counted") or 0);cs.expected=expected;cs.closing=counted;cs.variance=counted-expected;cs.status="CLOSED";cs.closed_at=datetime.now();_audit(s,emp["id"],"MOBILE_DRAWER_CLOSE",f"{device['node_id']} variance ${cs.variance:.2f}; drops ${metrics['drop_total']:.2f}; safe loans ${metrics['safe_cash_loan_total']:.2f}; safe returns ${metrics['safe_cash_return_total']:.2f}; cash refunds ${metrics['cash_refund_total']:.2f}");s.commit();return self._send(200,{"ok":True,"expected":expected,"counted":counted,"variance":cs.variance,"safe_drop_total":metrics["drop_total"],"safe_cash_loans":metrics["safe_cash_loan_total"],"safe_cash_returns":metrics["safe_cash_return_total"],"cash_refunds":metrics["cash_refund_total"]})
+                cs=_lock_open_cash_session(s,cs.id)
+                metrics=drawer_metrics(s,cs);expected=float(metrics["expected"]);counted=_finite_cash_amount(b.get("counted") or 0)
+                if counted<0:raise ValueError("Cash count cannot be negative")
+                cs.expected=expected;cs.closing=counted;cs.variance=counted-expected;cs.status="CLOSED";cs.closed_at=datetime.now();_audit(s,emp["id"],"MOBILE_DRAWER_CLOSE",f"{device['node_id']} variance ${cs.variance:.2f}; drops ${metrics['drop_total']:.2f}; safe loans ${metrics['safe_cash_loan_total']:.2f}; safe returns ${metrics['safe_cash_return_total']:.2f}; cash refunds ${metrics['cash_refund_total']:.2f}");s.commit();return self._send(200,{"ok":True,"expected":expected,"counted":counted,"variance":cs.variance,"safe_drop_total":metrics["drop_total"],"safe_cash_loans":metrics["safe_cash_loan_total"],"safe_cash_returns":metrics["safe_cash_return_total"],"cash_refunds":metrics["cash_refund_total"]})
         return self._error(404,"Unknown mobile API endpoint")
 
 

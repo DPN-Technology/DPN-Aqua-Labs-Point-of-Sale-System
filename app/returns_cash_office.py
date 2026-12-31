@@ -16,7 +16,10 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import datetime, date
+import math
 import uuid
+
+from sqlalchemy import or_, text
 
 from .db import (
     Audit, BankDeposit, CashDrawerMovement, CashSafeDrop, CashSession,
@@ -25,7 +28,7 @@ from .db import (
     ReturnPaymentRecord, SafeCashCount, SafeCashTransaction, Sale, SaleItem,
     Session, StockAdjustment,
 )
-from .retail import calculate_sale_totals, points_earned, retail_settings, tier_for_points
+from .retail import calculate_sale_totals, canonical_tender, points_earned, retail_settings, tier_for_points
 
 POSTED = "POSTED"
 VOID = "VOID"
@@ -36,14 +39,55 @@ def _lock(query):
     return query.with_for_update() if DATABASE_MODE == "network" else query
 
 
+def _lock_safe_cash(session):
+    session.execute(text('INSERT INTO safe_cash_guard (id) VALUES (1) ON CONFLICT (id) DO NOTHING'))
+    updated=session.execute(text('UPDATE safe_cash_guard SET id=id WHERE id=1')).rowcount
+    if updated!=1:raise RuntimeError('Safe Cash guard unavailable')
+
+
+def _lock_cash_terminal(session, node_id):
+    node_id=str(node_id or '').strip()
+    if not node_id or len(node_id)>80:raise ValueError('A valid terminal identity is required to open a cash drawer.')
+    session.execute(text('INSERT INTO cash_terminal_guards (node_id) VALUES (:node_id) ON CONFLICT (node_id) DO NOTHING'),{'node_id':node_id})
+    updated=session.execute(text('UPDATE cash_terminal_guards SET node_id=node_id WHERE node_id=:node_id'),{'node_id':node_id}).rowcount
+    if updated!=1:raise RuntimeError('Cash terminal guard unavailable')
+
+
+def _lock_open_cash_session(session, cash_session_id):
+    updated=session.query(CashSession).filter(CashSession.id==cash_session_id,CashSession.status=='OPEN').update({CashSession.status:CashSession.status},synchronize_session=False)
+    if updated!=1:raise ValueError('The selected cash drawer is not open.')
+    drawer=session.get(CashSession,cash_session_id)
+    if drawer is None:raise RuntimeError('Locked cash drawer unavailable')
+    return drawer
+
+
+def _finite_cash_amount(value):
+    try:amount=float(value)
+    except (TypeError,ValueError,OverflowError):raise ValueError('Amount must be a finite number') from None
+    if not math.isfinite(amount):raise ValueError('Amount must be a finite number')
+    return round(amount,2)
+
+
+def _finite_ledger_total(rows, label, positive=False):
+    amounts=[]
+    for row in rows:
+        try:amount=float(row.amount)
+        except (TypeError,ValueError,OverflowError):raise ValueError(f'{label} ledger contains an invalid or non-finite amount; contact a manager') from None
+        if not math.isfinite(amount) or (positive and amount<=0):raise ValueError(f'{label} ledger contains an invalid or non-finite amount; contact a manager')
+        amounts.append(amount)
+    total=sum(amounts)
+    if not math.isfinite(total):raise ValueError(f'{label} ledger contains an invalid or non-finite amount; contact a manager')
+    return round(total,2)
+
+
 def safe_cash_balance(session) -> float:
     rows = session.query(SafeCashTransaction).filter(SafeCashTransaction.status == POSTED).all()
-    return round(sum(float(x.amount or 0) for x in rows), 2)
+    return _finite_ledger_total(rows,'Safe Cash')
 
 
 def deposit_custody_balance(session) -> float:
     rows = session.query(CashSafeDrop).filter(CashSafeDrop.status == POSTED).all()
-    return round(sum(float(x.amount or 0) for x in rows), 2)
+    return _finite_ledger_total(rows,'Deposit custody',positive=True)
 
 
 def drawer_movements(session, cash_session_id: int):
@@ -55,27 +99,46 @@ def drawer_movements(session, cash_session_id: int):
 
 def drawer_metrics(session, cash_session: CashSession) -> dict:
     audits = session.query(CashTenderAudit).filter(CashTenderAudit.cash_session_id == cash_session.id).all()
-    cash_sales = session.query(Sale).filter(
+    cash_query = session.query(Sale).filter(
         Sale.payment_method == "Cash", Sale.status == "COMPLETED", Sale.created_at >= cash_session.opened_at
-    ).all()
-    audited_ids = {a.sale_id for a in audits}
-    fallback = 0.0 if DATABASE_MODE == "network" else sum(float(x.total or 0) for x in cash_sales if x.id not in audited_ids)
+    )
+    if cash_session.closed_at is not None:cash_query=cash_query.filter(Sale.created_at<=cash_session.closed_at)
+    cash_sales=cash_query.all()
+    sale_ids=[sale.id for sale in cash_sales]
+    audited_ids={row[0] for row in session.query(CashTenderAudit.sale_id).filter(CashTenderAudit.sale_id.in_(sale_ids)).all()} if sale_ids else set()
+    unassigned=[sale for sale in cash_sales if sale.id not in audited_ids]
+    fallback=0.0
+    if DATABASE_MODE!="network" and unassigned:
+        latest=max(sale.created_at for sale in unassigned)
+        overlapping=session.query(CashSession).filter(CashSession.opened_at<=latest,or_(CashSession.closed_at.is_(None),CashSession.closed_at>=cash_session.opened_at)).all()
+        for sale in unassigned:
+            matches=[drawer for drawer in overlapping if drawer.opened_at<=sale.created_at and (drawer.closed_at is None or drawer.closed_at>=sale.created_at)]
+            if len(matches)==1 and matches[0].id==cash_session.id:fallback+=float(sale.total or 0)
     net_cash = sum(float(a.net_cash or 0) for a in audits) + fallback
 
     movements = drawer_movements(session, cash_session.id)
     movement_total = sum(float(x.amount or 0) for x in movements)
-    return_move_ids = {x.reference_id for x in movements if x.reference_type == "RETURN" and x.reference_id}
 
     # Compatibility for v2.15/legacy refund rows which predate the movement
     # ledger. New v2.16 cash returns have an explicit RETURN movement and are
     # therefore excluded here.
     legacy_cash_refunds = 0.0
-    for ret in session.query(Return).filter(Return.created_at >= cash_session.opened_at).all():
-        if ret.id in return_move_ids:
+    refund_query=session.query(Return).filter(Return.created_at>=cash_session.opened_at)
+    if cash_session.closed_at is not None:refund_query=refund_query.filter(Return.created_at<=cash_session.closed_at)
+    refunds=refund_query.all();refund_ids=[ret.id for ret in refunds]
+    recorded={row[0] for row in session.query(CashDrawerMovement.reference_id).filter(CashDrawerMovement.reference_type=="RETURN",CashDrawerMovement.reference_id.in_(refund_ids),CashDrawerMovement.status==POSTED).all()} if refund_ids else set()
+    unrecorded=[ret for ret in refunds if ret.id not in recorded]
+    overlapping=[]
+    if unrecorded:
+        latest=max(ret.created_at for ret in unrecorded)
+        overlapping=session.query(CashSession).filter(CashSession.opened_at<=latest,or_(CashSession.closed_at.is_(None),CashSession.closed_at>=cash_session.opened_at)).all()
+    for ret in unrecorded:
+        matches=[drawer for drawer in overlapping if drawer.opened_at<=ret.created_at and (drawer.closed_at is None or drawer.closed_at>=ret.created_at)]
+        if len(matches)!=1 or matches[0].id!=cash_session.id:
             continue
         sale = session.get(Sale, ret.sale_id)
         method = str(getattr(ret, "refund_method", "") or "Original Tender")
-        if method == "Cash" or (method == "Original Tender" and sale and sale.payment_method == "Cash"):
+        if canonical_tender(method) == "Cash" or (method == "Original Tender" and sale and canonical_tender(sale.payment_method) == "Cash"):
             legacy_cash_refunds += float(ret.amount or 0)
 
     # A deposit remains removed from the drawer even after it has been handed
@@ -84,7 +147,7 @@ def drawer_metrics(session, cash_session: CashSession) -> dict:
         CashSafeDrop.cash_session_id == cash_session.id,
         CashSafeDrop.status != VOID,
     ).all()
-    drop_total = sum(float(x.amount or 0) for x in drops)
+    drop_total = _finite_ledger_total(drops,'Deposit drop',positive=True)
     expected = float(cash_session.opening or 0) + net_cash + movement_total - legacy_cash_refunds - drop_total
 
     by_type = defaultdict(float)
@@ -107,10 +170,11 @@ def drawer_metrics(session, cash_session: CashSession) -> dict:
 
 
 def post_safe_cash_adjustment(employee_id: int, amount: float, reference: str, notes: str = "", witness: str = "") -> int:
-    amount = round(float(amount), 2)
+    amount = _finite_cash_amount(amount)
     if not amount:
         raise ValueError("Safe Cash adjustment cannot be zero.")
     with Session() as s:
+        _lock_safe_cash(s)
         current = safe_cash_balance(s)
         if current + amount < -0.001:
             raise ValueError(f"Safe Cash only has ${current:,.2f}; this adjustment would make it negative.")
@@ -123,13 +187,12 @@ def post_safe_cash_adjustment(employee_id: int, amount: float, reference: str, n
 
 
 def transfer_safe_to_drawer(employee_id: int, cash_session_id: int, amount: float, reference: str = "", witness: str = "", notes: str = "") -> int:
-    amount = round(float(amount), 2)
+    amount = _finite_cash_amount(amount)
     if amount <= 0:
         raise ValueError("Drawer loan amount must be greater than zero.")
     with Session() as s:
-        cs = _lock(s.query(CashSession).filter(CashSession.id == cash_session_id)).first()
-        if not cs or cs.status != "OPEN":
-            raise ValueError("The selected cash drawer is not open.")
+        _lock_safe_cash(s)
+        cs = _lock_open_cash_session(s,cash_session_id)
         balance = safe_cash_balance(s)
         if amount > balance + 0.001:
             raise ValueError(f"Safe Cash balance is ${balance:,.2f}; it cannot loan ${amount:,.2f}.")
@@ -146,13 +209,12 @@ def transfer_safe_to_drawer(employee_id: int, cash_session_id: int, amount: floa
 
 
 def return_drawer_to_safe(employee_id: int, cash_session_id: int, amount: float, reference: str = "", witness: str = "", notes: str = "") -> int:
-    amount = round(float(amount), 2)
+    amount = _finite_cash_amount(amount)
     if amount <= 0:
         raise ValueError("Safe Cash return amount must be greater than zero.")
     with Session() as s:
-        cs = _lock(s.query(CashSession).filter(CashSession.id == cash_session_id)).first()
-        if not cs or cs.status != "OPEN":
-            raise ValueError("The selected cash drawer is not open.")
+        _lock_safe_cash(s)
+        cs = _lock_open_cash_session(s,cash_session_id)
         metrics = drawer_metrics(s, cs)
         if amount > max(0.0, metrics["expected"]) + 0.001:
             raise ValueError(f"The drawer only expects ${metrics['expected']:,.2f} physical cash.")
@@ -170,10 +232,11 @@ def return_drawer_to_safe(employee_id: int, cash_session_id: int, amount: float,
 
 def record_safe_cash_count(employee_id: int, counted: float, notes: str = "", business_date: date | None = None) -> int:
     business_date = business_date or date.today()
-    counted = round(float(counted), 2)
+    counted = _finite_cash_amount(counted)
     if counted < 0:
         raise ValueError("Safe Cash count cannot be negative.")
     with Session() as s:
+        _lock_safe_cash(s)
         expected = safe_cash_balance(s)
         row = SafeCashCount(business_date=business_date.isoformat(), employee_id=employee_id,
                             expected=expected, counted=counted, variance=round(counted-expected, 2), notes=notes.strip())
@@ -187,6 +250,7 @@ def void_safe_cash_transaction(employee_id: int, transaction_id: int, reason: st
     if not reason.strip():
         raise ValueError("Void reason is required.")
     with Session() as s:
+        _lock_safe_cash(s)
         tx = _lock(s.query(SafeCashTransaction).filter(SafeCashTransaction.id == transaction_id)).first()
         if not tx or tx.status != POSTED:
             raise ValueError("Safe Cash transaction is already void or unavailable.")
@@ -202,11 +266,10 @@ def void_safe_cash_transaction(employee_id: int, transaction_id: int, reason: st
 
 
 def post_deposit_drop(employee_id: int, cash_session_id: int, amount: float, bag_id: str, reason: str, witness: str = "", notes: str = "") -> int:
-    amount=round(float(amount),2)
+    amount=_finite_cash_amount(amount)
     if amount <= 0: raise ValueError("Deposit drop amount must be greater than zero.")
     with Session() as s:
-        cs=_lock(s.query(CashSession).filter(CashSession.id==cash_session_id)).first()
-        if not cs or cs.status!="OPEN": raise ValueError("The selected cash drawer is not open.")
+        cs=_lock_open_cash_session(s,cash_session_id)
         metrics=drawer_metrics(s,cs)
         if amount > max(0.0, metrics["expected"]) + 0.001:
             raise ValueError(f"The drawer only expects ${metrics['expected']:,.2f} physical cash.")
@@ -214,18 +277,29 @@ def post_deposit_drop(employee_id: int, cash_session_id: int, amount: float, bag
         s.add(drop);s.flush();s.add(Audit(employee_id=employee_id,action="DEPOSIT_DROP",details=f"Deposit drop #{drop.id} drawer #{cs.id} ${amount:,.2f} bag {drop.bag_id or 'not provided'}"));s.commit();return drop.id
 
 
+def void_deposit_drop(employee_id: int, drop_id: int, reason: str, audit_action: str = "DEPOSIT_DROP_VOID") -> None:
+    if not reason.strip():raise ValueError('Void reason is required.')
+    with Session() as s:
+        drop=s.get(CashSafeDrop,drop_id)
+        if not drop or drop.status!=POSTED or drop.bank_deposit_id is not None:raise ValueError('Only a POSTED drop that has not been bank-deposited can be voided.')
+        changed=s.query(CashSafeDrop).filter(CashSafeDrop.id==drop_id,CashSafeDrop.status==POSTED,CashSafeDrop.bank_deposit_id.is_(None)).update({CashSafeDrop.status:VOID,CashSafeDrop.voided_at:datetime.now(),CashSafeDrop.voided_by_id:employee_id,CashSafeDrop.void_reason:reason.strip()},synchronize_session=False)
+        if changed!=1:raise ValueError('Only a POSTED drop that has not been bank-deposited can be voided.')
+        s.add(Audit(employee_id=employee_id,action=audit_action,details=f'Voided deposit drop #{drop_id}: {reason.strip()}'));s.commit()
+
+
 def prepare_bank_deposit(employee_id:int, drop_ids:list[int], bag_id:str="", bank_reference:str="", notes:str="") -> int:
     ids=[int(x) for x in drop_ids]
     if not ids: raise ValueError("Select at least one posted deposit drop.")
     with Session() as s:
-        rows=_lock(s.query(CashSafeDrop).filter(CashSafeDrop.id.in_(ids))).all()
-        if len(rows)!=len(set(ids)) or any(x.status!=POSTED for x in rows):
+        rows=_lock(s.query(CashSafeDrop).filter(CashSafeDrop.id.in_(ids)).order_by(CashSafeDrop.id)).all()
+        if len(rows)!=len(set(ids)) or any(x.status!=POSTED or x.bank_deposit_id is not None for x in rows):
             raise ValueError("Every selected drop must still be POSTED and not already deposited.")
-        total=round(sum(float(x.amount or 0) for x in rows),2)
+        total=_finite_ledger_total(rows,'Deposit custody',positive=True)
         num=f"DEP-{datetime.now():%Y%m%d}-{uuid.uuid4().hex[:6].upper()}"
         dep=BankDeposit(deposit_number=num,employee_id=employee_id,amount=total,bag_id=bag_id.strip(),bank_reference=bank_reference.strip(),status=DEPOSITED,notes=notes.strip(),deposited_at=datetime.now())
         s.add(dep);s.flush()
-        for x in rows: x.status=DEPOSITED;x.bank_deposit_id=dep.id;x.deposited_at=dep.deposited_at
+        claimed=s.query(CashSafeDrop).filter(CashSafeDrop.id.in_(ids),CashSafeDrop.status==POSTED,CashSafeDrop.bank_deposit_id.is_(None)).update({CashSafeDrop.status:DEPOSITED,CashSafeDrop.bank_deposit_id:dep.id,CashSafeDrop.deposited_at:dep.deposited_at},synchronize_session=False)
+        if claimed!=len(set(ids)):raise ValueError('Every selected drop must still be POSTED and not already deposited.')
         s.add(Audit(employee_id=employee_id,action="BANK_DEPOSIT",details=f"Bank deposit {num} ${total:,.2f} from drops {','.join('#'+str(x.id) for x in rows)}"));s.commit();return dep.id
 
 
@@ -286,6 +360,7 @@ def _apply_refund_method(session, ret:Return, employee_id:int, refund_method:str
     method=str(refund_method or "Original Tender")
     sale=session.get(Sale,ret.sale_id)
     if method=="Original Tender": method=str(sale.payment_method if sale else "Other")
+    method=canonical_tender(method)
     if amount<=0:
         session.add(ReturnPaymentRecord(return_id=ret.id,method=method,status="NO PAYOUT",amount=0));return method
     if method=="Cash":
@@ -302,9 +377,10 @@ def _apply_refund_method(session, ret:Return, employee_id:int, refund_method:str
         card=session.query(GiftCard).filter_by(code=code).first()
         if card is None: card=GiftCard(code=code,balance=0,active=True);session.add(card);session.flush()
         card.balance=float(card.balance or 0)+amount;card.active=True; external_ref=code
-    elif method=="Card":
-        if not external_ref.strip(): raise ValueError("Card refunds require the external processor/refund reference. Process the refund on the approved payment terminal, then record its reference here.")
-    session.add(ReturnPaymentRecord(return_id=ret.id,method=method,provider="External terminal" if method=="Card" else "DPN Aqua Labs",status="COMPLETED",amount=amount,external_id=external_ref.strip()))
+    elif method=="Card" or method.upper()=="WEBSITE / ONLINE":
+        if not external_ref.strip(): raise ValueError("External refunds require the processor/refund reference. Process the refund externally, then record its reference here.")
+    provider="External terminal" if method=="Card" else ("External online payment" if method.upper()=="WEBSITE / ONLINE" else "DPN Aqua Labs")
+    session.add(ReturnPaymentRecord(return_id=ret.id,method=method,provider=provider,status="COMPLETED",amount=amount,external_id=external_ref.strip()))
     return method
 
 

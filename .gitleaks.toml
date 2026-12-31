@@ -1,0 +1,5 @@
+[allowlist]
+description = "Known non-secret documentation examples"
+regexes = [
+  '''(?i)8d11cde9-9c2a-4e51-9dea-9f7da8d9f9b4''',
+]

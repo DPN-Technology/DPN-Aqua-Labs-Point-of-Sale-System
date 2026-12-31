@@ -128,6 +128,16 @@ class PaymentRecord(Base):
     auth_code:Mapped[str]=mapped_column(String(100),default="")
     message:Mapped[str]=mapped_column(String(300),default="")
     created_at:Mapped[datetime]=mapped_column(DateTime,default=datetime.now)
+
+class MobileCheckoutSubmission(Base):
+    __tablename__="mobile_checkout_submissions"
+    idempotency_key:Mapped[str]=mapped_column(String(36),primary_key=True)
+    request_fingerprint:Mapped[str]=mapped_column(String(64))
+    node_id:Mapped[str]=mapped_column(String(200))
+    employee_id:Mapped[int]=mapped_column(ForeignKey("employees.id"))
+    sale_id:Mapped[int|None]=mapped_column(ForeignKey("sales.id"),nullable=True,unique=True)
+    response_json:Mapped[str]=mapped_column(Text,default="")
+
 class Return(Base):
     __tablename__="returns"
     id:Mapped[int]=mapped_column(primary_key=True)
@@ -975,6 +985,11 @@ class EndOfDay(Base):
     notes:Mapped[str]=mapped_column(Text,default="")
     closed_at:Mapped[datetime]=mapped_column(DateTime,default=datetime.now)
 
+class EndOfDayPostClaim(Base):
+    __tablename__="end_of_day_post_claims"
+    business_date:Mapped[str]=mapped_column(String(20),primary_key=True)
+    end_of_day_id:Mapped[int|None]=mapped_column(ForeignKey("end_of_day.id"),nullable=True,unique=True)
+
 class EndOfDayDetail(Base):
     __tablename__="end_of_day_details"
     id:Mapped[int]=mapped_column(primary_key=True)
@@ -1163,6 +1178,10 @@ class CashDrawerMovement(Base):
     voided_by_id:Mapped[int|None]=mapped_column(ForeignKey("employees.id"),nullable=True)
     void_reason:Mapped[str]=mapped_column(Text,default="")
 
+class SafeCashGuard(Base):
+    __tablename__="safe_cash_guard"
+    id:Mapped[int]=mapped_column(primary_key=True)
+
 class SafeCashTransaction(Base):
     """Operating change-fund ledger, completely separate from deposit drops."""
     __tablename__="safe_cash_transactions"
@@ -1312,6 +1331,12 @@ class WebsiteOrder(Base):
     created_at:Mapped[datetime]=mapped_column(DateTime,default=datetime.now)
     updated_at:Mapped[datetime]=mapped_column(DateTime,default=datetime.now)
 
+class WebsiteOrderSubmission(Base):
+    __tablename__="website_order_submissions"
+    idempotency_key:Mapped[str]=mapped_column(String(36),primary_key=True)
+    request_fingerprint:Mapped[str]=mapped_column(String(64))
+    order_id:Mapped[int|None]=mapped_column(ForeignKey("website_orders.id"),nullable=True,unique=True)
+
 class WebsiteOrderItem(Base):
     __tablename__="website_order_items"
     id:Mapped[int]=mapped_column(primary_key=True)
@@ -1341,9 +1366,10 @@ class WebsiteSetting(Base):
 def _bump_store_revision(session):
     if session.info.get("skip_revision"): return
     try:
-        row=session.get(StoreRevision,1)
-        if row:
-            row.revision=(row.revision or 0)+1; row.updated_at=datetime.now()
+        with session.no_autoflush:
+            row=session.get(StoreRevision,1)
+            if row:
+                row.revision=(row.revision or 0)+1; row.updated_at=datetime.now()
     except Exception as exc: _LOG.debug("Optional operation failed", exc_info=exc)
 
 class CashSessionTerminal(Base):
@@ -1352,3 +1378,7 @@ class CashSessionTerminal(Base):
     cash_session_id:Mapped[int]=mapped_column(ForeignKey('cash_sessions.id'),unique=True)
     node_id:Mapped[str]=mapped_column(String(80),default='')
     node_name:Mapped[str]=mapped_column(String(160),default='')
+
+class CashTerminalGuard(Base):
+    __tablename__='cash_terminal_guards'
+    node_id:Mapped[str]=mapped_column(String(80),primary_key=True)

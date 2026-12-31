@@ -45,7 +45,7 @@ jobs:
           gitleaks version
       - name: Scan repository history
         shell: bash
-        run: gitleaks git --no-banner --redact --log-opts="--all" .
+        run: gitleaks git --no-banner --redact --config=.gitleaks.toml --log-opts="--all" .
 
   codeql-python:
     name: CodeQL Python

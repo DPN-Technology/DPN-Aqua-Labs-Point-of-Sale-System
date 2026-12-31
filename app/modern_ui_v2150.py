@@ -25,6 +25,8 @@ from .modern_ui_v19 import _ensure_account
 from .modern_ui_v24 import _button, _has_manager_access
 from .modern_ui_v25 import _open_cash_session_for_terminal, _signed_money
 from .retail import retail_settings
+from .returns_cash_office import void_deposit_drop
+from .register_hardware_diagnostics import hardware_diagnostics, normalized_scanner_test
 from .register_peripherals import (
     available_printers, drawer_hardware_status, ensure_customer_display,
     kick_cash_drawer, print_receipt_html, receipt_hardware_status, receipt_html,
@@ -178,10 +180,10 @@ def v2150_void_safe_drop(self):
         except Exception:return
     reason,ok=QInputDialog.getText(self,"Void Safe Drop","Reason for voiding this safe drop:")
     if not ok or not reason.strip():return
-    with Session() as s:
-        drop=s.get(CashSafeDrop,int(did))
-        if not drop or drop.status!="POSTED": QMessageBox.warning(self,"Deposit Drop","That safe drop is already void or unavailable.");return
-        drop.status="VOID";drop.voided_at=datetime.now();drop.voided_by_id=self.e.id;drop.void_reason=reason.strip();s.add(Audit(employee_id=self.e.id,action="CASH_SAFE_DROP_VOID",details=f"Voided safe drop #{drop.id}: {reason.strip()}"));s.commit()
+    try:void_deposit_drop(self.e.id,int(did),reason,audit_action='CASH_SAFE_DROP_VOID')
+    except ValueError as ex:QMessageBox.warning(self,"Deposit Drop",str(ex));return
+    except Exception as ex:
+        _LOG.error('Deposit drop void failed (%s)',type(ex).__name__);QMessageBox.critical(self,"Deposit Drop","The void result could not be confirmed. Refresh and verify the drop before retrying.");return
     self.refresh()
 
 
@@ -218,7 +220,9 @@ def edit_retail_hardware_settings_v2150(self):
     disp=QWidget();sf=QFormLayout(disp);enable=QCheckBox('Enable customer-facing second screen');enable.setChecked(bool(display.get('enabled',False)));screen=QComboBox();screens=QApplication.instance().screens() if QApplication.instance() else []
     for i,scr in enumerate(screens):screen.addItem(f'{i}: {scr.name()} — {scr.size().width()}x{scr.size().height()}',i)
     idx=screen.findData(int(display.get('screen_index') or 1));screen.setCurrentIndex(idx if idx>=0 else (1 if screen.count()>1 else 0));idle=QLineEdit(str(display.get('idle_message') or 'Welcome to DPN Aqua Labs'));sf.addRow('',enable);sf.addRow('Customer display monitor',screen);sf.addRow('Idle message',idle);tabs.addTab(_scroll_tab(disp),'Customer Display')
-    note=QLabel('Receipt printing uses the selected Windows printer driver. Cash drawers connected to a compatible receipt printer use the standard ESC/POS drawer-kick pulse. If your printer/drawer requires a vendor-specific command, leave automatic drawer opening disabled until that command is configured.');note.setWordWrap(True);note.setObjectName('subtitle');root.addWidget(note);bb=QDialogButtonBox(QDialogButtonBox.Save|QDialogButtonBox.Cancel);bb.accepted.connect(d.accept);bb.rejected.connect(d.reject);root.addWidget(bb)
+    note=QLabel('Receipt printing uses the selected Windows printer driver. Cash drawers connected to a compatible receipt printer use the standard ESC/POS drawer-kick pulse. If your printer/drawer requires a vendor-specific command, leave automatic drawer opening disabled until that command is configured.');note.setWordWrap(True);note.setObjectName('subtitle');root.addWidget(note)
+    diagnostics=QPushButton('HARDWARE DIAGNOSTICS');diagnostics.clicked.connect(lambda: open_hardware_diagnostics_v2150(self));root.addWidget(diagnostics)
+    bb=QDialogButtonBox(QDialogButtonBox.Save|QDialogButtonBox.Cancel);bb.accepted.connect(d.accept);bb.rejected.connect(d.reject);root.addWidget(bb)
     if d.exec()!=QDialog.Accepted:return
     scanner['mode']=scan.currentData();scanner['auto_focus']=True;payment['mode']=mode.currentData();payment['terminal_name']=terminal.text().strip();payment['bridge_url']=url.text().strip();payment['timeout_seconds']=timeout.value();payment.setdefault('currency','USD');
     if token.text().strip():payment['api_token']=token.text().strip()
@@ -226,6 +230,44 @@ def edit_retail_hardware_settings_v2150(self):
     drawer['mode']=dmode.currentData();drawer['printer_name']=dprinter.currentText().strip();drawer['auto_open_on_cash']=auto.isChecked();drawer['kick_pin']=int(pin.currentData() or 0);drawer.setdefault('pulse_on_ms',100);drawer.setdefault('pulse_off_ms',250)
     cashmgmt['safe_drop_threshold']=threshold.value();cashmgmt['minimum_float']=minimum.value();display['enabled']=enable.isChecked();display['screen_index']=int(screen.currentData() or 0);display['idle_message']=idle.text().strip()
     save_config(self.config);ensure_customer_display(self);self.refresh();QMessageBox.information(self,'Register Hardware','Register hardware, cash-management, receipt and customer-display settings saved.')
+
+
+def open_hardware_diagnostics_v2150(self):
+    if not _has_manager_access(self):
+        QMessageBox.warning(self,'Hardware Diagnostics','Sales Lead or higher is required to view register hardware diagnostics.');return
+    d=QDialog(self);d.setWindowTitle('Register Hardware Diagnostics');d.setSizeGripEnabled(True);_fit_dialog_to_screen(d,self,900,620)
+    root=QVBoxLayout(d)
+    title=QLabel('REGISTER HARDWARE DIAGNOSTICS');title.setObjectName('eyebrow');root.addWidget(title)
+    overall=QLabel('Checking local workstation hardware');overall.setObjectName('v24Big');root.addWidget(overall)
+    table=QTableWidget(0,4);table.setHorizontalHeaderLabels(['Device','Status','Evidence','Next Action']);table.horizontalHeader().setStretchLastSection(True);table.setEditTriggers(QTableWidget.NoEditTriggers);table.setSelectionBehavior(QTableWidget.SelectRows);root.addWidget(table,1)
+
+    def refresh(*_):
+        report=hardware_diagnostics(self.config, available_printers())
+        overall.setText(report['overall_summary']);table.setRowCount(len(report['devices']))
+        for row,item in enumerate(report['devices']):
+            values=[item['device'].replace('_',' ').title(),item['status'],f"{item['summary']} — {item['detail']}",item['next_action']]
+            for col,value in enumerate(values):
+                table.setItem(row,col,QTableWidgetItem(str(value)))
+
+    scan_row=QHBoxLayout();scan_label=QLabel('Scanner test');scan_input=QLineEdit();scan_input.setPlaceholderText('Scan or type a known barcode');scan_result=QLabel('No scan tested');scan_input.returnPressed.connect(lambda: scan_result.setText('Normalized: '+normalized_scanner_test(scan_input.text())))
+    scan_row.addWidget(scan_label);scan_row.addWidget(scan_input,1);scan_row.addWidget(scan_result,1);root.addLayout(scan_row)
+
+    actions=QHBoxLayout();refresh_button=QPushButton('REFRESH READ-ONLY');refresh_button.clicked.connect(refresh);actions.addWidget(refresh_button)
+    test_print=QPushButton('TEST PRINT');test_print.clicked.connect(lambda: test_receipt_print(d));actions.addWidget(test_print)
+    test_drawer=QPushButton('TEST CASH DRAWER');test_drawer.clicked.connect(lambda: test_cash_drawer(d));actions.addWidget(test_drawer);actions.addStretch();root.addLayout(actions)
+
+    def test_receipt_print(parent):
+        if QMessageBox.question(parent,'Test Receipt','Send a test page to the configured Windows receipt printer?')!=QMessageBox.Yes:return
+        ok,message=print_receipt_html(self.config,'<html><body><h2>DPN Aqua Labs Hardware Test</h2><p>Receipt printer test only. No sale was created.</p></body></html>')
+        QMessageBox.information(parent,'Test Print',message)
+
+    def test_cash_drawer(parent):
+        if QMessageBox.question(parent,'Test Cash Drawer','Send a physical ESC/POS pulse to the configured cash drawer printer?')!=QMessageBox.Yes:return
+        ok,message=kick_cash_drawer(self.config)
+        QMessageBox.information(parent,'Cash Drawer Test',message)
+
+    close=QPushButton('CLOSE');close.clicked.connect(d.accept);root.addWidget(close)
+    refresh();d.exec()
 
 
 def _receipt_data(sale_id):
@@ -375,5 +417,5 @@ def clear_sale_v2150(self,*args,**kwargs):
 def apply_modern_ui_v2150(Main):
     Main._v2150_old_page=Main.page;Main._v2150_old_refresh=Main.refresh;Main._v2150_old_checkout=Main.checkout_v19;Main._v2150_old_render=Main.render_v19;Main._v2150_old_clear_sale=Main.clear_sale
     Main.page=page_v2150;Main.refresh=refresh_v2150;Main.checkout_v19=checkout_v2150;Main.render_v19=render_v2150;Main.clear_sale=clear_sale_v2150
-    Main.close_cash=close_cash_v2150;Main.edit_retail_hardware_settings=edit_retail_hardware_settings_v2150;Main.make_receipt=make_receipt_v2150
+    Main.close_cash=close_cash_v2150;Main.edit_retail_hardware_settings=edit_retail_hardware_settings_v2150;Main.open_hardware_diagnostics=open_hardware_diagnostics_v2150;Main.make_receipt=make_receipt_v2150
     Main.v2150_safe_drop=v2150_safe_drop;Main.v2150_void_safe_drop=v2150_void_safe_drop;Main.v2150_reprint_last_receipt=v2150_reprint_last_receipt

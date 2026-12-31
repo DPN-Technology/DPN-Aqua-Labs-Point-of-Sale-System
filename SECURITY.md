@@ -40,3 +40,14 @@ Software monitoring and automation is supervisory. Life-support equipment such a
 ## Dependency and Patch Handling
 
 Security-related dependency updates should be reviewed promptly and tested through the repository CI/regression suite before production deployment.
+
+### Narrowly scoped Pillow advisory exception — CVE-2026-137940
+
+- **Affected dependency:** Pillow 13.0.0, installed transitively by the PDF/reporting dependency stack.
+- **Advisory status at review (December 30, 2026):** The PyPI/GitHub advisory lists versions through 13.0.0 as affected and does not list a patched PyPI release.
+- **Vulnerable operation:** The issue is in Pillow's `ImageMath` integer divide/modulo handling for signed 32-bit `INT32_MIN` values with a divisor of `-1`. It requires an application to invoke those ImageMath operations on a suitable mode-`I` image.
+- **Application reachability review:** The application repository has no Pillow imports and no `ImageMath` invocation. Pillow is present as a transitive package for ReportLab functionality; the POS application does not use the affected ImageMath API.
+- **Control:** The dependency audit exception is limited to this single CVE ID. All other dependency findings remain blocking. Do not feed untrusted images into Pillow ImageMath division/modulo operations.
+- **Re-evaluation:** Remove the exception and upgrade Pillow as soon as an upstream PyPI release fixes this issue. Re-run the dependency audit and regression suite before release.
+
+This is a temporary, documented risk acceptance for an upstream-unfixed, currently unreachable code path. It is not a blanket exception for Pillow or for future vulnerability findings.

@@ -1,6 +1,6 @@
 # Repository Structure & Code Ownership Map
 
-**Last verified against:** `feature/register-hardware-diagnostics-v1`  
+**Last verified against:** `feature/register-hardware-diagnostics-v1`
 **Purpose:** Give developers and coding agents a reliable starting point for locating functionality, choosing the correct owner module, and making safe structural changes.
 
 This document describes the repository as it exists today. It is an orientation map, not a claim that every subsystem is already cleanly layered or independently deployable. Confirm imports, call sites, runtime entry points, and tests before moving or removing code.
@@ -242,5 +242,5 @@ Before merging a documentation-only change, run the documentation link checker w
 
 ---
 
-**DPN Technology**  
+**DPN Technology**
 *We Develop what doesn't exist. We Pioneer what comes next. We Navigate the future.*

@@ -1,7 +1,7 @@
 # Register Hardware Diagnostics & Readiness — v1
 
 **Status:** Implemented for desktop v1; Android and physical-device validation remain separate
-**Target:** DPN Aqua Labs POS desktop application  
+**Target:** DPN Aqua Labs POS desktop application
 **Parent roadmap item:** Deepen register hardware integrations
 
 ## Why this work

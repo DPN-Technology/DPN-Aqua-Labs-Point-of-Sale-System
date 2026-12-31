@@ -1,6 +1,6 @@
 # Cash Transaction Guards
 
-**Date:** 2026-12-30  
+**Date:** 2026-12-30
 **Status:** Implemented for the updated paths; broader concurrency validation remains open.
 
 ## Context

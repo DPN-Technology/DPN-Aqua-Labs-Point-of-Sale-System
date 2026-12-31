@@ -210,7 +210,7 @@ class _HubState:
                 "latency_ms":payload.get("latency_ms"),
             }
             runtime={k:v for k,v in runtime.items() if k in cols}
-            now_text=datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+            now_text=datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None).strftime("%Y-%m-%d %H:%M:%S")
             if "last_seen" in cols:runtime["last_seen"]=now_text
             if existing:
                 # Identity fields are controlled by the Hub after first registration.

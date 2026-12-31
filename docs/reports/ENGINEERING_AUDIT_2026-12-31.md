@@ -56,13 +56,14 @@ No production deployment or public browser account was used.
 
 ## Test evidence
 
-- Full core suite: 95 tests passed in 118.654 seconds.
+- Full core suite: 96 tests passed in 166.811 seconds.
 - Python compilation: passed.
 - JavaScript syntax: passed for the mobile PWA and website scripts.
 - Documentation link validation: passed across 90 Markdown files.
 - Gitleaks full-history scan: no leaks found with the narrow UUID example allowlist.
 - Existing startup, cash-dialog, and cash-office QA scripts: passed in isolated data.
-- Android debug build: passed.
+- Android debug and release variants: passed local Gradle builds.
+- Windows CPython 3.12 PyInstaller build: passed 96 tests and all reachable QA scripts, produced a packaged EXE, and passed the packaged-runtime smoke test.
 - Android, PWA, core, and documentation source tests: 9 tests passed.
 
 ## CI and workflow status
@@ -78,6 +79,7 @@ The local fixes are not represented as passing GitHub Actions until the updated 
 - Older clients can bypass some additive guards; compatible clients must be deployed together.
 - Production backup locations and live store databases were not modified.
 - Release publication was not performed.
+- Inno Setup 6 was not installed, so the portable application was validated but an `.exe` installer was not generated.
 
 ## Merge readiness
 

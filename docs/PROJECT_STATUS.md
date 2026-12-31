@@ -21,6 +21,7 @@
 - Android emulator and physical-device workflows.
 - PostgreSQL and multi-Hub concurrency in production-like environments.
 - Release APK signing and distribution.
+- Inno Setup 6 installer generation in this local environment.
 - Windows visual validation across multiple resolutions and display scaling.
 
 ## Merge gate

@@ -122,6 +122,64 @@ assert len(errors) == 1
 """
         self._run_isolated(script)
 
+    def test_desktop_cash_checkout_locks_the_open_drawer(self):
+        script = """
+from types import SimpleNamespace
+from unittest.mock import patch
+from PySide6.QtWidgets import QApplication, QDialog, QWidget
+from app.db import CashSession, CashSessionTerminal, Employee, Product, Session, init_db
+from app import modern_ui_v25 as register
+
+app = QApplication.instance() or QApplication([])
+init_db()
+with Session() as session:
+    employee = Employee(username='cashier', name='Cashier', role='Cashier')
+    product = Product(sku='DESK-CASH', barcode='DESK-CASH', name='Cash item', category='Test', price=10, quantity=5, taxable=True)
+    session.add_all([employee, product])
+    session.flush()
+    employee_id = employee.id
+    product_id = product.id
+    drawer = CashSession(employee_id=employee_id, opening=100, status='OPEN')
+    session.add(drawer)
+    session.flush()
+    session.add(CashSessionTerminal(cash_session_id=drawer.id, node_id='qa-terminal', node_name='QA Terminal'))
+    drawer_id = drawer.id
+    session.commit()
+
+class Discount:
+    def value(self): return 0
+    def setValue(self, value): pass
+
+class Register(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.cart = {product_id: {'p': SimpleNamespace(id=product_id, name='Cash item', price=10, taxable=True), 'qty': 1}}
+        self.disc = Discount()
+        self.e = SimpleNamespace(id=employee_id, role='Cashier')
+        self.config = {'network': {'node_id': 'qa-terminal', 'node_name': 'QA Terminal'}}
+    def make_receipt(self, sale): pass
+    def render_v19(self): pass
+    def refresh(self): pass
+
+locked=[]
+original=register._lock_open_cash_session
+def tracking_lock(session, drawer_id):
+    locked.append(drawer_id)
+    return original(session, drawer_id)
+
+with patch.object(register, '_open_cash_session_for_terminal', return_value=SimpleNamespace(id=drawer_id)), \\
+     patch.object(register, '_lock_open_cash_session', side_effect=tracking_lock), \\
+     patch.object(register.QDialog, 'exec', return_value=QDialog.Accepted), \\
+     patch.object(register.QMessageBox, 'information'), \\
+     patch.object(register.QMessageBox, 'question', return_value=register.QMessageBox.Yes), \\
+     patch.object(register.QMessageBox, 'critical'), \\
+     patch('app.register_peripherals.kick_cash_drawer', return_value=(True, '')):
+    register.checkout_v25(Register(), 'Cash')
+
+assert locked == [drawer_id], locked
+"""
+        self._run_isolated(script)
+
     def test_approved_card_recording_failure_warns_against_recharging(self):
         script = """
 from types import SimpleNamespace

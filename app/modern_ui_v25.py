@@ -18,7 +18,7 @@ from .modern_ui_v19 import _ensure_account
 from .modern_ui_v24 import _button, _has_manager_access
 from .retail import retail_settings, calculate_sale_totals, points_earned, tier_for_points, normalize_redemption
 from .retail_hardware import PaymentError, PaymentResult, payment_mode, payment_status, scanner_status, process_bridge_payment
-from .returns_cash_office import _lock_cash_terminal
+from .returns_cash_office import _lock_cash_terminal, _lock_open_cash_session
 from .secrets import load_payment_secret
 from .config import save as save_config
 
@@ -297,7 +297,10 @@ def checkout_v25(self, method):
                 gq=s.query(GiftCard).filter_by(code=code.strip(),active=True);g=gq.with_for_update().first() if DATABASE_MODE=='network' else gq.first();g.balance=max(0,g.balance-total);g.active=g.balance>0
             variance_value=0.0
             if method=='Cash':
-                cs=_open_cash_session_for_terminal(s,self);variance_value=tendered-actual_change-total
+                cs=_open_cash_session_for_terminal(s,self)
+                if cs:
+                    cs=_lock_open_cash_session(s,cs.id)
+                variance_value=tendered-actual_change-total
                 s.add(CashTenderAudit(sale_id=sale.id,cash_session_id=cs.id if cs else None,employee_id=self.e.id,amount_due=total,tendered=tendered,expected_change=expected_change,actual_change=actual_change,net_cash=tendered-actual_change,variance=variance_value,note=cash_note))
                 s.add(Audit(employee_id=self.e.id,action='CASH_TENDER',details=f'Sale #{sale.id} tender {_money(tendered)} change {_money(actual_change)} variance {_signed_money(variance_value)}'))
             if method=='Card' and card_result:
@@ -348,7 +351,8 @@ def close_cash_v25(self):
     d=QDialog(self);d.setWindowTitle("Close & Reconcile Cash Drawer");d.setSizeGripEnabled(True);_fit_dialog_to_screen(d,self,540,470);v=QVBoxLayout(d);hero=QLabel(f"Expected physical cash: {_money(expected)}");hero.setObjectName("v24Big");v.addWidget(hero);summary=QLabel(f"Opening: {_money(cs.opening)}  •  Net cash retained: {_money(net_cash)}  •  Cash refunds: {_money(cash_refunds)}\nTransaction tender variance: {_signed_money(tender_variance)}");summary.setWordWrap(True);summary.setObjectName("subtitle");v.addWidget(summary);f=QFormLayout();actual=QDoubleSpinBox();actual.setRange(0,9999999);actual.setDecimals(2);actual.setPrefix('$');actual.setValue(expected);variance=QLabel('$0.00');f.addRow("Counted physical cash",actual);f.addRow("Drawer over / short",variance);v.addLayout(f);actual.valueChanged.connect(lambda x:_set_signed_label(variance,x-expected));_set_signed_label(variance,0);bb=QDialogButtonBox(QDialogButtonBox.Save|QDialogButtonBox.Cancel);bb.accepted.connect(d.accept);bb.rejected.connect(d.reject);v.addWidget(bb)
     if d.exec()!=QDialog.Accepted:return
     with Session() as s:
-        cs=s.get(CashSession,cs.id);cs.expected=expected;cs.closing=actual.value();cs.variance=cs.closing-cs.expected;cs.status='CLOSED';cs.closed_at=datetime.now();s.add(Audit(employee_id=self.e.id,action='CASH_DRAWER_CLOSE',details=f'Drawer #{cs.id} expected {_money(expected)} counted {_money(cs.closing)} variance {_signed_money(cs.variance)} tender variance {_signed_money(tender_variance)}'));s.commit();final_var=cs.variance
+        cs=_lock_open_cash_session(s,cs.id)
+        cs.expected=expected;cs.closing=actual.value();cs.variance=cs.closing-cs.expected;cs.status='CLOSED';cs.closed_at=datetime.now();s.add(Audit(employee_id=self.e.id,action='CASH_DRAWER_CLOSE',details=f'Drawer #{cs.id} expected {_money(expected)} counted {_money(cs.closing)} variance {_signed_money(cs.variance)} tender variance {_signed_money(tender_variance)}'));s.commit();final_var=cs.variance
     QMessageBox.information(self,"Drawer Reconciled",f"Expected: {_money(expected)}\nCounted: {_money(actual.value())}\nDrawer over / short: {_signed_money(final_var)}\nTransaction tender variance: {_signed_money(tender_variance)}");self.refresh()
 
 

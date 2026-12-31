@@ -6,6 +6,7 @@ Use this index as the starting point for POS engineering, store operations, secu
 
 - [Project Showcase](../SHOWCASE.md) — concise product presentation and repository guide.
 - [Project README](../README.md) — product overview, capabilities, installation, and current status.
+- [Repository Structure & Code Ownership](PROJECT_STRUCTURE.md) — top-level layout, module ownership, platform boundaries, and safe refactoring guidance.
 - [Architecture](ARCHITECTURE.md) — register, hub/API, inventory, cash, maintenance, mobile, and reliability architecture.
 - [Development](DEVELOPMENT.md) — local setup, test commands, Android builds, and safe change process.
 - [Engineering audit progress](reports/ENGINEERING_AUDIT_2026-12-30.md) — verified findings, baseline results, and remaining work for the current development branch.

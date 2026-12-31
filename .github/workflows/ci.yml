@@ -54,6 +54,9 @@ jobs:
       - name: Compile Python sources
         run: python -m compileall -q app tools tests website .github/scripts
 
+      - name: Validate documentation links
+        run: python tools/check_documentation_links.py
+
       - name: Run core regression tests
         run: python tools/run_tests.py
 

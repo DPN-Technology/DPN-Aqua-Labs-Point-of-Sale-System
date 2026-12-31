@@ -35,10 +35,10 @@ This is a partial audit, not a production-readiness certification. Work was perf
 ## Verification
 
 - Initial core suite: 24 tests passed on Windows with Python 3.12.10, isolated application-data paths, and an ephemeral website password. The initial environment did not contain the full project dependencies.
-- After the register-diagnostics, drawer-lock, and end-of-day revisions, the complete core suite passed 85 tests on Windows in isolated Python 3.14 environments. Earlier 80-test runs passed on isolated Python 3.12 and 3.14 environments. The mobile and three-client concurrency tests also passed repeated runs.
+- After the register-diagnostics, drawer-lock, end-of-day, Android, PWA, and documentation revisions, the complete core suite passed 95 tests on Windows in isolated Python 3.14 environments. Earlier 80-test runs passed on isolated Python 3.12 and 3.14 environments. The mobile and three-client concurrency tests also passed repeated runs.
 - Python compilation and `node --check` for both mobile JavaScript files passed.
 - Existing PR checks reported success for the CI, Windows/Linux Python 3.11 and 3.12 matrices, Android debug build, and the listed security checks before these local changes. These are not results for the modified working tree.
-- Gradle was not found on the local PATH and no Android Gradle wrapper was present in the workspace. Java exists locally, but no local Android APK, release build, emulator run, or physical-device test was performed.
+- Gradle was not found on the local PATH initially, and no Android Gradle wrapper was present. A Gradle 9.6 wrapper was added and a debug APK built successfully against Android SDK 36 with JDK 17. Release build, emulator, camera/LAN reconnection, and physical-device tests remain unperformed.
 - The existing `QA_V2111.py`, `QA_V2160.py`, `QA_V2170.py`, `QA_V2150.py`, `QA_V29.py`, `QA_STARTUP_REGRESSION.py`, and `QA_V2217_CASH_DIALOG_RUNTIME_FIX.py` checks passed. Runtime checks used temporary store data; their coverage does not substitute for physical hardware testing.
 - The empty-store cart and checkout pages rendered in a browser at 1280 x 720 and 375 x 812 without horizontal overflow. This is not a full visual or interactive UI audit.
 - The unpaired mobile PWA shell rendered at 1280 x 720 and 375 x 812 without horizontal overflow. Android emulator and physical-device behavior were not tested.

@@ -9,7 +9,7 @@ Example request:
 ```http
 POST /api/orders
 Content-Type: application/json
-Idempotency-Key: 8d11cde9-9c2a-4e51-9dea-9f7da8d9f9b4
+Idempotency-Key: <request-uuid>
 
 {"items":[{"product_id":1,"quantity":2}],"customer":{"name":"Example Customer","email":"customer@example.invalid"},"fulfillment":"STORE_PICKUP"}
 ```

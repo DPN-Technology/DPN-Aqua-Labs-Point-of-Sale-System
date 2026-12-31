@@ -26,4 +26,4 @@
 
 ## Merge gate
 
-Do not merge until the final PR head has passed every required GitHub Actions check. A local green suite is necessary but not sufficient.
+The final PR head `951e892c71e50f8de5f55be12b1bb1bde0a6adec` has passed the required GitHub Actions and security checks. Merge remains gated by the external physical, production-network, and visual-device validation listed above. A local green suite and exact-head CI are both necessary but do not replace physical certification.

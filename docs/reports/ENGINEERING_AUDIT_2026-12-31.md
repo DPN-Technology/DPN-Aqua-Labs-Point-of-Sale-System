@@ -68,7 +68,7 @@ No production deployment or public browser account was used.
 
 ## CI and workflow status
 
-The local fixes are not represented as passing GitHub Actions until the updated branch commit is pushed and applicable workflows rerun. The GitHub workflow fixes cover Ubuntu Qt runtime libraries, Runtime Assurance website dependencies, Windows test timeout, and Gitleaks allowlisting. Supply Chain may remain neutral depending on repository policy and inventory output.
+Final commit `951e892c71e50f8de5f55be12b1bb1bde0a6adec` passed Android debug build, CI, cross-platform Windows/Linux matrices, runtime recovery, Gitleaks/full-history secret scanning, CodeQL, repository health, security gates, dependency audit, and supply-chain validation on the exact PR head. The Supply Chain inventory context may remain neutral while required validation checks are successful.
 
 ## Remaining environment limitations
 
@@ -83,7 +83,7 @@ The local fixes are not represented as passing GitHub Actions until the updated 
 
 ## Merge readiness
 
-Local implementation, regression, security, documentation, website startup, and Android build evidence is green. Merge and release should wait for:
+Local implementation, regression, security, documentation, website startup, Android build, and exact-head GitHub CI evidence is green. Merge and release should wait for:
 
 1. A commit containing all verified work on the feature branch.
 2. A fresh GitHub Actions run for the commit.

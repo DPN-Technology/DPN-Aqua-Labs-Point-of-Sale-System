@@ -45,6 +45,10 @@ jobs:
           inputs: requirements.txt
           vulnerability-service: PyPI
           summary: true
+          # Temporary, narrowly scoped risk acceptance: no patched PyPI release
+          # is currently published for this CVE. See SECURITY.md for reachability
+          # analysis and mandatory re-evaluation when an upstream fix is released.
+          ignore-vulns: CVE-2026-137940
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version: "22"

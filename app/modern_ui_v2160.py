@@ -22,12 +22,13 @@ from .ui_safety import scroll_layout_above_footer
 from .modern_ui_v24 import _button, _has_manager_access
 from .modern_ui_v25 import _open_cash_session_for_terminal, _signed_money
 from .register_peripherals import kick_cash_drawer, print_receipt_html
+from .retail import canonical_tender
 from .returns_cash_office import (
-    deposit_custody_balance, drawer_metrics, post_deposit_drop,
+    _lock_open_cash_session, deposit_custody_balance, drawer_metrics, post_deposit_drop,
     post_safe_cash_adjustment, prepare_bank_deposit, process_exchange,
     process_livestock_guarantee, process_return, record_safe_cash_count,
     return_drawer_to_safe, returnable_lines, safe_cash_balance,
-    transfer_safe_to_drawer, void_safe_cash_transaction,
+    transfer_safe_to_drawer, void_deposit_drop, void_safe_cash_transaction,
 )
 
 _LOG=logging.getLogger(__name__)
@@ -174,7 +175,7 @@ def returns_page_v2160(self):
     hist=QWidget();hv=QVBoxLayout(hist);self.v2160_returns=self.modern_table(['Return','Date','Sale','Type','Amount','Refund / Settlement','Reason','Employee','Exchange Sale']);hv.addWidget(self.v2160_returns);tabs.addTab(hist,'Return / Exchange History')
     claims=QWidget();cv=QVBoxLayout(claims);self.v2160_claims=self.modern_table(['Claim','Date','Sale','Livestock','Customer','Amount','Resolution','Reason','Employee']);cv.addWidget(self.v2160_claims);tabs.addTab(claims,'Livestock Guarantees')
     l.addWidget(tabs,1)
-    info=QLabel('Returned inventory must be dispositioned as RESTOCK, DAMAGED, QUARANTINE, VENDOR RETURN or DISPOSAL. Card refunds are recorded only after the approved external processor refund reference is entered; Aqua Labs never stores raw card data.');info.setWordWrap(True);info.setObjectName('subtitle');l.addWidget(info)
+    info=QLabel('Returned inventory must be dispositioned as RESTOCK, DAMAGED, QUARANTINE, VENDOR RETURN or DISPOSAL. Card and online refunds require an external processor refund reference; Aqua Labs never stores raw card data.');info.setWordWrap(True);info.setObjectName('subtitle');l.addWidget(info)
     return w
 
 
@@ -211,7 +212,7 @@ def _return_selection_dialog(self,sid,title,exchange=False):
     form=QFormLayout();form.addRow('Reason',reason);form.addRow('Notes',notes)
     method=None;ext=None;gift=None
     if not exchange:
-        method=QComboBox();method.addItems(_refund_methods(sale.payment_method));ext=QLineEdit();ext.setPlaceholderText('Required for Card refund — external processor refund/reference ID');gift=QLineEdit();gift.setPlaceholderText('Optional existing gift-card code; blank creates a new return card');form.addRow('Refund method',method);form.addRow('External card reference',ext);form.addRow('Gift-card code',gift)
+        method=QComboBox();method.addItems(_refund_methods(sale.payment_method));ext=QLineEdit();ext.setPlaceholderText('Required for card or online refund — external refund/reference ID');gift=QLineEdit();gift.setPlaceholderText('Optional existing gift-card code; blank creates a new return card');form.addRow('Refund method',method);form.addRow('External refund reference',ext);form.addRow('Gift-card code',gift)
     root.addLayout(form)
     threshold=_manager_threshold(self);note=QLabel(f'Manager approval threshold: {_money(threshold)}. Current user: {self.e.name} ({self.e.role}).');note.setObjectName('subtitle');root.addWidget(note)
     buttons=QDialogButtonBox(QDialogButtonBox.Save|QDialogButtonBox.Cancel);buttons.accepted.connect(d.accept);buttons.rejected.connect(d.reject);root.addWidget(buttons)
@@ -254,12 +255,13 @@ def v2160_return_items(self):
     data=_return_selection_dialog(self,sid,'Return Selected Items')
     if not data:return
     csid=_open_drawer_id(self) if data['method'] in {'Cash','Original Tender'} else None
-    if data['method']=='Original Tender' and data['sale'].payment_method!='Cash':csid=None
+    if data['method']=='Original Tender' and canonical_tender(data['sale'].payment_method)!='Cash':csid=None
     try:
         rid=process_return(sid,data['selections'],self.e.id,data['method'],data['reason'],cash_session_id=csid,manager_id=self.e.id if _cash_manager_access(self) else None,notes=data['notes'],external_ref=data['external_ref'],gift_card_code=data['gift_card_code'])
     except Exception as ex:QMessageBox.critical(self,'Return Failed',str(ex));return
     with Session() as s:ret=s.get(Return,rid);method=ret.refund_method if ret else data['method']
-    if method=='Cash':
+    effective_method=canonical_tender(data['sale'].payment_method) if method=='Original Tender' else canonical_tender(method)
+    if effective_method=='Cash':
         try:kick_cash_drawer(self.config)
         except Exception as exc:_LOG.exception('Drawer open after cash refund failed')
     path=_return_receipt(self,rid);self.refresh();QMessageBox.information(self,'Return Complete',f"Return #{rid} completed for approximately {_money(data['estimated'])}.\n\nReceipt: {path or 'not generated'}")
@@ -473,10 +475,10 @@ def v2160_void_deposit_drop(self):
     if not did:QMessageBox.information(self,'Deposit Drop','Select a deposit drop first.');return
     reason,ok=QInputDialog.getText(self,'Void Deposit Drop','Void reason:')
     if not ok or not reason.strip():return
-    with Session() as s:
-        x=s.get(CashSafeDrop,did)
-        if not x or x.status!='POSTED':QMessageBox.warning(self,'Deposit Drop','Only a POSTED drop that has not been bank-deposited can be voided.');return
-        x.status='VOID';x.voided_at=datetime.now();x.voided_by_id=self.e.id;x.void_reason=reason.strip();s.add(Audit(employee_id=self.e.id,action='DEPOSIT_DROP_VOID',details=f'Voided deposit drop #{x.id}: {reason.strip()}'));s.commit()
+    try:void_deposit_drop(self.e.id,did,reason)
+    except ValueError as ex:QMessageBox.warning(self,'Deposit Drop',str(ex));return
+    except Exception as ex:
+        _LOG.error('Deposit drop void failed (%s)',type(ex).__name__);QMessageBox.critical(self,'Deposit Drop','The void result could not be confirmed. Refresh and verify the drop before retrying.');return
     self.refresh()
 
 
@@ -511,7 +513,9 @@ def close_cash_v2160(self):
     scroll_layout_above_footer(v, bb)
     if d.exec()!=QDialog.Accepted:return
     with Session() as s:
-        cs=s.get(CashSession,csid);cur=drawer_metrics(s,cs)
+        try:cs=_lock_open_cash_session(s,csid)
+        except ValueError:QMessageBox.critical(self,'Drawer Reconciliation','The drawer is no longer open. Refresh and verify its status before retrying.');return
+        cur=drawer_metrics(s,cs)
         if abs(cur['expected']-expected)>.009:QMessageBox.critical(self,'Drawer Reconciliation','Drawer cash activity changed while this window was open. Reopen the close window and recount.');return
         cs.expected=expected;cs.closing=actual.value();cs.variance=cs.closing-cs.expected;cs.status='CLOSED';cs.closed_at=datetime.now();s.add(Audit(employee_id=self.e.id,action='CASH_DRAWER_CLOSE',details=f"Drawer #{cs.id} expected {_money(expected)} counted {_money(cs.closing)} deposit drops {_money(cur['drop_total'])} safe loans {_money(cur['safe_cash_loan_total'])} safe returns {_money(cur['safe_cash_return_total'])} cash refunds {_money(cur['cash_refund_total']+cur['legacy_cash_refunds'])} variance {_signed_money(cs.variance)}"));s.commit();variance=cs.variance
     _refresh_cash_office_safely(self);QMessageBox.information(self,'Drawer Reconciled',f'Expected: {_money(expected)}\nCounted: {_money(actual.value())}\nOver / short: {_signed_money(variance)}')

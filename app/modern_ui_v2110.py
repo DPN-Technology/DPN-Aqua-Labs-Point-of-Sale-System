@@ -9,8 +9,10 @@ from __future__ import annotations
 import logging
 from collections import defaultdict
 from datetime import date, datetime, timedelta
+from functools import wraps
 from pathlib import Path
 
+from sqlalchemy import text
 from PySide6.QtCore import Qt, QDate, QDateTime, QTimer
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
@@ -23,13 +25,14 @@ from PySide6.QtWidgets import (
 from .config import load as load_config
 from .db import (
     Alert, Audit, BreakEntry, CashSession, CashSessionTerminal, CashTenderAudit, Device, Employee,
-    EmployeeShift, EndOfDay, EndOfDayDetail, EndOfDayDrawerSnapshot, Livestock, MaintenanceSchedule,
+    EmployeeShift, EndOfDay, EndOfDayPostClaim, EndOfDayDetail, EndOfDayDrawerSnapshot, Livestock, MaintenanceSchedule,
     MaintenanceWorkOrder, Product, Reading, Return, Sale, SaleItem, Session,
     SpecialOrder, Tank, Threshold, TimeClockRequest, TimeEntry,
 )
 from .modern_ui import _dialog_shell
 from .maintenance_scheduler import reconcile_maintenance, retire_tank_maintenance
 from .end_of_day import build_readiness, readiness_json
+from .retail import canonical_tender
 from .pdf_reports import (
     export_end_of_day_pdf, export_maintenance_pdf, export_store_operations_pdf,
     export_time_clock_pdf,
@@ -249,7 +252,7 @@ def v2110_refresh_time_clock(self,light=False):
 def _day_metrics(session,start,end):
     sales=session.query(Sale).filter(Sale.created_at>=start,Sale.created_at<end,Sale.status=="COMPLETED").all();rets=session.query(Return).filter(Return.created_at>=start,Return.created_at<end).all();ids=[x.id for x in sales];items=session.query(SaleItem).filter(SaleItem.sale_id.in_(ids)).all() if ids else [];products={p.id:p for p in session.query(Product).all()};aud=session.query(CashTenderAudit).filter(CashTenderAudit.created_at>=start,CashTenderAudit.created_at<end).all();draw=session.query(CashSession).filter(CashSession.closed_at>=start,CashSession.closed_at<end,CashSession.status=="CLOSED").all()
     gross=sum(x.total for x in sales);refunds=sum(x.amount for x in rets);subtotal=sum(x.subtotal for x in sales);discounts=sum(x.discount for x in sales);tax=sum(x.tax for x in sales);cost=sum((products.get(i.product_id).cost if products.get(i.product_id) else 0)*i.quantity for i in items);methods=defaultdict(float)
-    for x in sales:methods[str(x.payment_method or "Unknown")]+=x.total
+    for x in sales:methods[canonical_tender(x.payment_method) or "Unknown"]+=x.total
     return {"sales":sales,"returns":rets,"items":items,"gross":gross,"refunds":refunds,"subtotal":subtotal,"discounts":discounts,"tax":tax,"cost":cost,"profit":subtotal-discounts-cost,"units":sum(i.quantity for i in items),"methods":methods,"tender_var":sum(a.variance for a in aud),"drawer_var":sum(x.variance or 0 for x in draw),"audits":aud}
 
 def end_of_day_v2110(self):
@@ -282,7 +285,16 @@ def _default_eod_report_path(business_date, eod_id):
     folder=APP_DATA/"reports"/"end_of_day";folder.mkdir(parents=True,exist_ok=True)
     return folder/f"DPN_Aqua_Labs_EOD_{business_date}_Closeout_{eod_id}.pdf"
 
+def _guard_eod_post(action):
+    @wraps(action)
+    def wrapped(self,*args,**kwargs):
+        try:return action(self,*args,**kwargs)
+        except Exception as exc:
+            _LOG.error('End-of-day posting failed (%s)',type(exc).__name__)
+            QMessageBox.critical(self,'End of Day','The closeout result could not be confirmed. Refresh and verify its status before retrying.')
+    return wrapped
 
+@_guard_eod_post
 def v2110_post_eod(self):
     if not _manager(self):QMessageBox.warning(self,"End of Day","Sales Lead or higher is required to close the business day.");return
     today=date.today();readiness=build_readiness(today);self._v2110_readiness=readiness
@@ -297,8 +309,13 @@ def v2110_post_eod(self):
         current=build_readiness(today)
         if current["blockers"]:
             QMessageBox.critical(self,"END OF DAY BLOCKED","Store readiness changed while posting. Refresh the page and resolve the new blocker(s).");return
+        claimed=s.execute(text('INSERT INTO end_of_day_post_claims (business_date) VALUES (:business_date) ON CONFLICT (business_date) DO NOTHING'),{'business_date':today.isoformat()}).rowcount
+        if claimed!=1:QMessageBox.warning(self,"End of Day","A closeout is already posted or being posted for this date. Refresh and verify before retrying.");return
         m=_day_metrics(s,start,end);cash=m["methods"].get("Cash",0.0);counted=float(current["counted_cash"]);expected=float(current["expected_cash"])
         eod=EndOfDay(business_date=today.isoformat(),employee_id=self.e.id,gross_sales=m["gross"],refunds=m["refunds"],cash_sales=cash,card_sales=m["methods"].get("Card",0),expected_cash=expected,counted_cash=counted,variance=counted-expected,notes=self.v2110_eod_notes.toPlainText().strip());s.add(eod);s.flush()
+        claim=s.get(EndOfDayPostClaim,today.isoformat())
+        if not claim:raise RuntimeError('End-of-day claim unavailable')
+        claim.end_of_day_id=eod.id
         detail=EndOfDayDetail(end_of_day_id=eod.id,transaction_count=len(m["sales"]),units_sold=m["units"],subtotal=m["subtotal"],discounts=m["discounts"],tax_collected=m["tax"],gross_profit_estimate=m["profit"],check_sales=m["methods"].get("Check",0),store_credit_sales=m["methods"].get("Store Credit",0),gift_card_sales=m["methods"].get("Gift Card",0),safe_drop_total=current.get("safe_drop_total",0),safe_cash_expected=current.get("safe_cash_expected",0),safe_cash_counted=current.get("safe_cash_counted",0),safe_cash_variance=current.get("safe_cash_variance",0),deposit_custody_total=current.get("deposit_custody_total",0),tender_variance=current["tender_variance"],drawer_variance=current["drawer_variance"],open_orders=current["open_orders"],open_work_orders=s.query(MaintenanceWorkOrder).filter(MaintenanceWorkOrder.status.in_(list(OPEN_WO))).count(),critical_alerts=current["critical_alerts"],clocked_in_employees=current["open_shifts"],report_notes=self.v2110_eod_notes.toPlainText().strip(),status="CLOSED - REPORT PENDING",readiness_json=readiness_json(current),hard_blocker_count=len(current["blockers"]),warning_count=len(current["warnings"]),closed_drawer_count=current["closed_drawer_count"],reconciled_drawer_count=current["reconciled_drawer_count"],pending_time_requests=current["pending_time_requests"],unsettled_card_payments=current["unsettled_card_payments"],open_breaks=current["open_breaks"]);s.add(detail)
         for d in current["drawers"]:
             s.add(EndOfDayDrawerSnapshot(end_of_day_id=eod.id,cash_session_id=d["cash_session_id"],node_id=d["node_id"],node_name=d["node_name"],employee_id=d["employee_id"],opened_at=d["opened_at"],closed_at=d["closed_at"],opening=d["opening"],expected=d["expected"],counted=d["counted"],variance=d["variance"],tender_variance=d["tender_variance"],safe_drop_total=d.get("safe_drop_total",0),drawer_movement_total=d.get("drawer_movement_total",0),safe_cash_loan_total=d.get("safe_cash_loan_total",0),safe_cash_return_total=d.get("safe_cash_return_total",0),cash_refund_total=d.get("cash_refund_total",0)))

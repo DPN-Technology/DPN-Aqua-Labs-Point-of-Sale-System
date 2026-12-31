@@ -4,6 +4,17 @@
 
 DPN Aqua Labs Point of Sale System is the retail operations platform for DPN Aqua Labs. It combines register workflows, inventory, purchasing, cash management, store operations, maintenance, reporting, terminal/network visibility, and connected mobile workflows.
 
+## Implementation map
+
+- `launcher.py` starts the desktop application or the built-in Hub. It initializes the schema before importing the desktop UI, whose overlays can query permissions during import.
+- `app/main.py` defines the Qt desktop and applies the `modern_ui*` overlays in order. These overlays remain active dependencies; their versioned names do not establish that they are obsolete.
+- `app/db.py` defines shared SQLAlchemy models, database configuration, initialization, and additive upgrades. Local and built-in Hub modes use SQLite; PostgreSQL network mode and the built-in remote SQLite client use different transports.
+- `app/remote_sqlite.py` implements the built-in Hub database transport. `app/presence.py` handles terminal presence, and `app/mobile_api.py` hosts the mobile API and PWA.
+- `mobile_android/DPN_Aqua_Labs_Mobile/` contains the Android client. `mobile_web/` contains the Hub-served mobile interface and service worker. Mobile operations use the Hub API rather than opening the store database directly.
+- `website/app.py` hosts the separate FastAPI web store. It uses the POS engine by default or the configured `DPN_DATABASE_URL`; website orders use the shared database models.
+- `app/retail.py`, `app/returns_cash_office.py`, and `app/end_of_day.py` contain retail, returns/cash, and end-of-day logic. `app/register_peripherals.py` and `app/retail_hardware.py` implement register hardware boundaries; MQTT and sensor integration also have dedicated modules under `app/`.
+- `tests/` contains the core unittest suite run by `tools/run_tests.py`. Root-level `QA_*.py` scripts are separate, version-specific checks and are not automatically included in that runner.
+
 ## High-level architecture
 
 ```mermaid

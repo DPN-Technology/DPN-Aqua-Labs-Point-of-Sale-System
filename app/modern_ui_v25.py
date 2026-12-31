@@ -18,6 +18,7 @@ from .modern_ui_v19 import _ensure_account
 from .modern_ui_v24 import _button, _has_manager_access
 from .retail import retail_settings, calculate_sale_totals, points_earned, tier_for_points, normalize_redemption
 from .retail_hardware import PaymentError, PaymentResult, payment_mode, payment_status, scanner_status, process_bridge_payment
+from .returns_cash_office import _lock_cash_terminal
 from .secrets import load_payment_secret
 from .config import save as save_config
 
@@ -263,14 +264,18 @@ def checkout_v25(self, method):
 
     try:
         with Session() as s:
-            for pid,item in self.cart.items():
+            products={}
+            for pid,item in sorted(self.cart.items()):
                 p=_lock_product(s,pid)
                 if not p or p.quantity<item['qty']:
                     raise RuntimeError(f'Inventory changed for {item["p"].name}.')
+                reserved=s.query(Product).filter(Product.id==pid,Product.quantity>=item['qty']).update({Product.quantity:Product.quantity-item['qty']},synchronize_session=False)
+                if reserved!=1:raise RuntimeError(f'Inventory changed for {item["p"].name}.')
+                products[pid]=p
             change_for_sale=actual_change if method=='Cash' else max(0,tendered-total)
             sale=Sale(employee_id=self.e.id,customer_id=cid,subtotal=sub,discount=discount,tax=tax,total=total,tendered=tendered,change_due=change_for_sale,payment_method=method,status='COMPLETED',loyalty_points_earned=earned_points,loyalty_points_redeemed=redeemed_points,loyalty_discount=loyalty_discount);s.add(sale);s.flush()
             for pid,item in self.cart.items():
-                p=_lock_product(s,pid);p.quantity-=item['qty'];s.add(SaleItem(sale_id=sale.id,product_id=pid,quantity=item['qty'],unit_price=p.price,discount=discount*(p.price*item['qty']/sub) if sub else 0))
+                p=products[pid];s.add(SaleItem(sale_id=sale.id,product_id=pid,quantity=item['qty'],unit_price=p.price,discount=discount*(p.price*item['qty']/sub) if sub else 0))
             if cid:
                 a=_ensure_account(s,cid)
                 if DATABASE_MODE=='network':a=s.query(CustomerAccount).filter_by(id=a.id).with_for_update().first()
@@ -417,11 +422,19 @@ def open_cash_v25(self):
             QMessageBox.information(self,"Cash Drawer",f"This terminal already has drawer session #{existing.id} open. Close and reconcile it before opening another.");return
     amount,ok=QInputDialog.getDouble(self,"Open Cash Drawer","Opening cash amount:",100,0,999999,2)
     if not ok:return
-    with Session() as s:
-        cs=CashSession(employee_id=self.e.id,opening=amount);s.add(cs);s.flush()
-        if DATABASE_MODE=='network':
-            s.add(CashSessionTerminal(cash_session_id=cs.id,node_id=_current_node_id(self),node_name=self.config.get('network',{}).get('node_name','POS Terminal')))
-        s.add(Audit(employee_id=self.e.id,action='CASH_DRAWER_OPEN',details=f'Drawer #{cs.id} on {self.config.get("network",{}).get("node_name","local terminal")} opening {_money(amount)}'));s.commit()
+    try:
+        with Session() as s:
+            node_id=_current_node_id(self)
+            _lock_cash_terminal(s,node_id if DATABASE_MODE=='network' else '__local_desktop__')
+            existing=_open_cash_session_for_terminal(s,self)
+            if existing:QMessageBox.information(self,"Cash Drawer",f"This terminal already has drawer session #{existing.id} open. Close and reconcile it before opening another.");return
+            cs=CashSession(employee_id=self.e.id,opening=amount);s.add(cs);s.flush()
+            if DATABASE_MODE=='network':
+                s.add(CashSessionTerminal(cash_session_id=cs.id,node_id=node_id,node_name=self.config.get('network',{}).get('node_name','POS Terminal')))
+            s.add(Audit(employee_id=self.e.id,action='CASH_DRAWER_OPEN',details=f'Drawer #{cs.id} on {self.config.get("network",{}).get("node_name","local terminal")} opening {_money(amount)}'));s.commit()
+    except ValueError as ex:QMessageBox.warning(self,'Cash Drawer',str(ex));return
+    except Exception as ex:
+        _LOG.error('Cash drawer open failed (%s)',type(ex).__name__);QMessageBox.critical(self,'Cash Drawer','The drawer result could not be confirmed. Refresh and verify its status before retrying.');return
     self.refresh()
 
 

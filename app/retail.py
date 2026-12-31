@@ -8,6 +8,19 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+CASH_TENDER_LABELS = ("CASH", "CASH AT PICKUP")
+CARD_TENDER_LABELS = ("CARD", "CARD_EXTERNAL", "CARD AT PICKUP")
+EXTERNAL_PAYMENT_LABELS = CARD_TENDER_LABELS + ("WEBSITE / ONLINE",)
+
+
+def canonical_tender(value):
+    label = str(value or "").strip()
+    if label.upper() in CASH_TENDER_LABELS:
+        return "Cash"
+    if label.upper() in CARD_TENDER_LABELS:
+        return "Card"
+    return label
+
 
 @dataclass(frozen=True)
 class SaleTotals:
@@ -16,6 +29,18 @@ class SaleTotals:
     taxable_subtotal: float
     tax: float
     total: float
+
+
+def positive_quantity(value):
+    if isinstance(value, bool) or not isinstance(value, (int, str)):
+        raise ValueError("Quantity must be a positive whole number")
+    try:
+        quantity = int(value)
+    except ValueError:
+        raise ValueError("Quantity must be a positive whole number") from None
+    if quantity < 1:
+        raise ValueError("Quantity must be a positive whole number")
+    return quantity
 
 
 def retail_settings(session):

@@ -8,15 +8,21 @@ from __future__ import annotations
 import logging
 import os, socket, subprocess, sys, secrets
 from datetime import datetime
+from functools import wraps
 from pathlib import Path
 from PySide6.QtWidgets import *
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
+from sqlalchemy import func
 from .db import *
 from .config import load as load_config, save as save_config
 from .secrets import load_database_secret, save_database_secret, load_hub_admin_secret
 from .modern_ui import _set_item
+from .modern_ui_v24 import _has_manager_access
+from .modern_ui_v25 import _open_cash_session_for_terminal, _standalone_card_payment
 from .modern_ui_v28 import _find_pg_bin
+from .retail import EXTERNAL_PAYMENT_LABELS
+from .retail_hardware import PaymentResult
 
 
 _LOG = logging.getLogger(__name__)
@@ -75,7 +81,10 @@ def online_orders_v29(self):
     left=QFrame();left.setObjectName('panel');lv=QVBoxLayout(left);self.v29_orders=self.modern_table(['Order','Time','Customer','Status','Payment','Method','Total']);self.v29_orders.itemSelectionChanged.connect(lambda:show_online_order_v29(self));lv.addWidget(self.v29_orders);split.addWidget(left)
     right=QFrame();right.setObjectName('panel');rv=QVBoxLayout(right);t=QLabel('ORDER DETAILS');t.setObjectName('eyebrow');rv.addWidget(t);self.v29_order_detail=QLabel('Select an online order to view customer, items and fulfillment details.');self.v29_order_detail.setWordWrap(True);self.v29_order_detail.setTextInteractionFlags(Qt.TextSelectableByMouse);rv.addWidget(self.v29_order_detail)
     self.v29_order_items=self.modern_table(['Item','SKU','Qty','Unit','Line Total']);rv.addWidget(self.v29_order_items,1)
-    actions=QHBoxLayout();ready=QPushButton('Mark Ready');ready.setObjectName('success');ready.clicked.connect(lambda:set_online_order_status_v29(self,'READY'));actions.addWidget(ready);complete=QPushButton('Complete / Paid');complete.setObjectName('primary');complete.clicked.connect(lambda:complete_online_order_v29(self));actions.addWidget(complete);cancel=QPushButton('Cancel & Restore Stock');cancel.setObjectName('danger');cancel.clicked.connect(lambda:cancel_online_order_v29(self));actions.addWidget(cancel);rv.addLayout(actions);split.addWidget(right);split.setSizes([760,520]);l.addWidget(split,1);refresh_online_orders_v29(self);return w
+    actions=QHBoxLayout();ready=QPushButton('Mark Ready');ready.setObjectName('success');ready.clicked.connect(lambda:set_online_order_status_v29(self,'READY'));actions.addWidget(ready);complete=QPushButton('Complete / Paid');complete.setObjectName('primary');complete.clicked.connect(lambda:complete_online_order_v29(self));actions.addWidget(complete);cancel=QPushButton('Cancel & Restore Stock');cancel.setObjectName('danger');cancel.clicked.connect(lambda:cancel_online_order_v29(self));actions.addWidget(cancel);rv.addLayout(actions)
+    if _has_manager_access(self):
+        reference=QPushButton('Record External Payment Reference');reference.setToolTip('Reconcile a previously completed order after verifying its external payment.');reference.clicked.connect(lambda:record_online_payment_reference_v29(self));rv.addWidget(reference)
+    split.addWidget(right);split.setSizes([760,520]);l.addWidget(split,1);refresh_online_orders_v29(self);return w
 
 def refresh_online_orders_v29(self):
     if not hasattr(self,'v29_orders'):return
@@ -107,6 +116,47 @@ def show_online_order_v29(self):
         for r,x in enumerate(items):
             for c,val in enumerate([x.product_name,x.sku,x.quantity,f'${x.unit_price:,.2f}',f'${x.line_total:,.2f}']):_set_item(self.v29_order_items,r,c,val,x.id)
 
+def _transition_online_order(session, order_id, status, payment_status=None):
+    values={WebsiteOrder.status:status,WebsiteOrder.updated_at:datetime.now()}
+    if payment_status is not None:values[WebsiteOrder.payment_status]=payment_status
+    return session.query(WebsiteOrder).filter(WebsiteOrder.id==order_id,WebsiteOrder.status.notin_(['COMPLETED','CANCELLED'])).update(values,synchronize_session=False)==1
+
+def _online_order_action(action):
+    @wraps(action)
+    def wrapped(self,*args,**kwargs):
+        try:return action(self,*args,**kwargs)
+        except Exception as exc:
+            _LOG.error('Online order action %s failed (%s)',action.__name__,type(exc).__name__)
+            QMessageBox.critical(self,'Online Orders','The order result could not be confirmed. Refresh and verify its status before retrying.')
+    return wrapped
+
+@_online_order_action
+def record_online_payment_reference_v29(self):
+    if not _has_manager_access(self):QMessageBox.warning(self,'Online Orders','Sales Lead or higher is required to record a payment reference.');return
+    oid=_selected_order_id(self)
+    if not oid:QMessageBox.information(self,'Online Orders','Select an online order first.');return
+    with Session() as s:
+        order=s.get(WebsiteOrder,oid)
+        sale=s.get(Sale,order.sale_id) if order and order.sale_id else None
+        if not order or order.status!='COMPLETED' or not sale or sale.status!='COMPLETED' or str(sale.payment_method or '').strip().upper() not in EXTERNAL_PAYMENT_LABELS:
+            QMessageBox.warning(self,'Online Orders','Select a completed card or online order with a recorded sale.');return
+        if s.query(PaymentRecord).filter_by(sale_id=sale.id).first():QMessageBox.warning(self,'Online Orders','A payment record already exists and cannot be overwritten here.');return
+    reference,ok=QInputDialog.getText(self,'External Payment Reference','Reference for the already approved external payment (do not enter card data):')
+    if not ok:return
+    reference=reference.strip()
+    if not reference or len(reference)>160:QMessageBox.warning(self,'Online Orders','Enter an external payment reference of up to 160 characters.');return
+    if QMessageBox.question(self,'Confirm External Payment','Have you verified that this payment was approved externally? This action does not process a payment.')!=QMessageBox.Yes:return
+    with Session() as s:
+        order=s.get(WebsiteOrder,oid)
+        sale=s.get(Sale,order.sale_id) if order and order.sale_id else None
+        if not order or order.status!='COMPLETED' or not sale or sale.status!='COMPLETED' or str(sale.payment_method or '').strip().upper() not in EXTERNAL_PAYMENT_LABELS:raise RuntimeError('Order changed')
+        if s.query(PaymentRecord).filter_by(sale_id=sale.id).first():QMessageBox.warning(self,'Online Orders','A payment record already exists and cannot be overwritten here.');return
+        s.add(PaymentRecord(sale_id=sale.id,provider='External payment',status='APPROVED',amount=sale.total,request_id='WEB-RECON-'+secrets.token_hex(8).upper(),external_id=reference,message='Externally verified by manager'))
+        s.add(Audit(employee_id=self.e.id,action='WEBSITE_PAYMENT_REFERENCE_RECORDED',details=f'External payment reference recorded for sale #{sale.id}'))
+        s.commit()
+    refresh_online_orders_v29(self);show_online_order_v29(self);QMessageBox.information(self,'Online Orders','The externally verified payment reference was recorded.')
+
+@_online_order_action
 def set_online_order_status_v29(self,status):
     oid=_selected_order_id(self)
     if not oid:QMessageBox.information(self,'Online Orders','Select an online order first.');return
@@ -114,26 +164,85 @@ def set_online_order_status_v29(self,status):
         o=s.get(WebsiteOrder,oid)
         if not o:return
         if o.status in {'COMPLETED','CANCELLED'}:QMessageBox.warning(self,'Online Orders','Completed or cancelled orders cannot be moved back into fulfillment.');return
-        o.status=status;o.updated_at=datetime.now();s.add(Audit(employee_id=self.e.id,action='WEBSITE_ORDER_STATUS',details=f'{o.order_number} → {status}'));s.commit()
+        if not _transition_online_order(s,oid,status):QMessageBox.warning(self,'Online Orders','This order has already been completed or cancelled. Refresh and try again.');return
+        s.add(Audit(employee_id=self.e.id,action='WEBSITE_ORDER_STATUS',details=f'{o.order_number} → {status}'));s.commit()
     refresh_online_orders_v29(self);show_online_order_v29(self)
 
+@_online_order_action
 def complete_online_order_v29(self):
     oid=_selected_order_id(self)
     if not oid:QMessageBox.information(self,'Online Orders','Select an online order first.');return
     methods=['Website / Online','Card at Pickup','Cash at Pickup','Other']
     method,ok=QInputDialog.getItem(self,'Complete Online Order','Payment method:',methods,0,False)
     if not ok:return
-    with Session() as s:
-        o=s.get(WebsiteOrder,oid)
-        if not o:return
-        if o.status=='CANCELLED':QMessageBox.warning(self,'Online Orders','Cancelled orders cannot be completed.');return
-        if o.status=='COMPLETED':QMessageBox.information(self,'Online Orders','This order is already completed.');return
-        items=s.query(WebsiteOrderItem).filter_by(order_id=o.id).all()
-        sale=Sale(employee_id=self.e.id,customer_id=o.customer_id,subtotal=o.subtotal,discount=0,tax=o.tax,total=o.total,tendered=o.total,change_due=0,payment_method=method,status='COMPLETED',created_at=datetime.now());s.add(sale);s.flush()
-        for i in items:s.add(SaleItem(sale_id=sale.id,product_id=i.product_id,quantity=i.quantity,unit_price=i.unit_price,discount=0))
-        o.sale_id=sale.id;o.status='COMPLETED';o.payment_status='PAID';o.updated_at=datetime.now();s.add(Audit(employee_id=self.e.id,action='WEBSITE_ORDER_COMPLETED',details=f'{o.order_number} → Sale #{sale.id} • {method} • ${o.total:.2f}'));s.commit()
+    if method=='Other' and QMessageBox.question(self,'Confirm Payment','Have you independently verified payment? This action does not process a payment.',QMessageBox.Yes|QMessageBox.No,QMessageBox.No)!=QMessageBox.Yes:return
+    payment=None;request_id='';drawer_id=None;tendered=0.0;actual_change=0.0;expected_change=0.0;due=None
+    if method in {'Cash at Pickup','Card at Pickup','Website / Online'}:
+        with Session() as s:
+            preview=s.get(WebsiteOrder,oid)
+            if not preview:return
+            if preview.status in {'COMPLETED','CANCELLED'}:QMessageBox.warning(self,'Online Orders','This order has already been completed or cancelled.');return
+            due=float(preview.total or 0)
+            if method=='Cash at Pickup':
+                drawer=_open_cash_session_for_terminal(s,self)
+                if not drawer:QMessageBox.warning(self,'Online Orders','Open this terminal\'s cash drawer before recording a cash pickup.');return
+                drawer_id=drawer.id
+        if method=='Card at Pickup':
+            request_id='WEB-'+secrets.token_hex(8).upper()
+            payment=_standalone_card_payment(self,due,request_id)
+            if not payment:return
+            if not payment.approved or not str(payment.external_id or '').strip():QMessageBox.warning(self,'Online Orders','An approved terminal reference is required.');return
+        elif method=='Website / Online':
+            reference,ok=QInputDialog.getText(self,'External Online Payment','Reference for the already approved external payment (do not enter card data):')
+            if not ok:return
+            reference=reference.strip()
+            if not reference:QMessageBox.warning(self,'Online Orders','An approved external payment reference is required.');return
+            request_id='WEB-'+secrets.token_hex(8).upper()
+            payment=PaymentResult(True,'External online payment',reference,'','Approved externally and confirmed by operator')
+        else:
+            tendered,ok=QInputDialog.getDouble(self,'Cash Pickup','Cash tendered:',due,0,1000000000,2)
+            if not ok:return
+            if tendered+0.001<due:QMessageBox.warning(self,'Online Orders','Cash tendered is less than the amount due.');return
+            expected_change=max(0,tendered-due)
+            actual_change,ok=QInputDialog.getDouble(self,'Cash Pickup','Actual change given:',expected_change,0,1000000000,2)
+            if not ok:return
+            if actual_change>tendered:QMessageBox.warning(self,'Online Orders','Actual change cannot exceed cash tendered.');return
+            variance=tendered-actual_change-due
+            if abs(variance)>=5 and not _has_manager_access(self):QMessageBox.warning(self,'Online Orders','Manager access is required for a cash variance of $5.00 or more.');return
+            if abs(variance)>=0.01 and QMessageBox.question(self,'Confirm Cash Variance',f'This cash pickup will record a variance of ${variance:+,.2f}. Continue?')!=QMessageBox.Yes:return
+    try:
+        with Session() as s:
+            o=s.get(WebsiteOrder,oid)
+            if not o:return
+            if o.status in {'COMPLETED','CANCELLED'}:
+                if payment or drawer_id:raise RuntimeError('Order is no longer available')
+                QMessageBox.warning(self,'Online Orders','This order has already been completed or cancelled.');return
+            if due is not None and abs(float(o.total or 0)-due)>0.001:raise RuntimeError('Order total changed')
+            if not _transition_online_order(s,oid,'COMPLETED','PAID'):
+                if payment or drawer_id:raise RuntimeError('Order is no longer available')
+                QMessageBox.warning(self,'Online Orders','This order has already been completed or cancelled. Refresh and try again.');return
+            if drawer_id:
+                current=_open_cash_session_for_terminal(s,self)
+                if not current or current.id!=drawer_id:raise RuntimeError('Cash drawer changed')
+                locked=s.query(CashSession).filter(CashSession.id==drawer_id,CashSession.status=='OPEN').update({CashSession.status:CashSession.status},synchronize_session=False)
+                if locked!=1:raise RuntimeError('Cash drawer closed')
+            items=s.query(WebsiteOrderItem).filter_by(order_id=o.id).all()
+            sale=Sale(employee_id=self.e.id,customer_id=o.customer_id,subtotal=o.subtotal,discount=0,tax=o.tax,total=o.total,tendered=tendered if drawer_id else o.total,change_due=actual_change if drawer_id else 0,payment_method=method,status='COMPLETED',created_at=datetime.now());s.add(sale);s.flush()
+            for i in items:s.add(SaleItem(sale_id=sale.id,product_id=i.product_id,quantity=i.quantity,unit_price=i.unit_price,discount=0))
+            if drawer_id:s.add(CashTenderAudit(sale_id=sale.id,cash_session_id=drawer_id,employee_id=self.e.id,amount_due=o.total,tendered=tendered,expected_change=expected_change,actual_change=actual_change,net_cash=tendered-actual_change,variance=tendered-actual_change-o.total,note='Online order pickup'))
+            if payment:s.add(PaymentRecord(sale_id=sale.id,provider=payment.provider,status='APPROVED',amount=o.total,request_id=request_id,external_id=payment.external_id,auth_code=payment.auth_code,message=payment.message))
+            o.sale_id=sale.id;s.add(Audit(employee_id=self.e.id,action='WEBSITE_ORDER_COMPLETED',details=f'{o.order_number} → Sale #{sale.id} • {method} • ${o.total:.2f}'));s.commit()
+    except Exception:
+        if payment:
+            _LOG.error('Approved online pickup could not be recorded')
+            QMessageBox.critical(self,'Sale Recording Error',f'The external payment was reported APPROVED, but the order result could not be confirmed.\n\nPayment reference: {payment.external_id}\n\nDo NOT charge the customer again until the payment and order are verified.');return
+        if drawer_id:
+            _LOG.error('Cash pickup could not be recorded')
+            QMessageBox.critical(self,'Sale Recording Error','The cash pickup result could not be confirmed. Verify the order and drawer before collecting payment again.');return
+        raise
     refresh_online_orders_v29(self);self.refresh();QMessageBox.information(self,'Online Orders','Order completed and posted to POS sales reporting.')
 
+@_online_order_action
 def cancel_online_order_v29(self):
     oid=_selected_order_id(self)
     if not oid:QMessageBox.information(self,'Online Orders','Select an online order first.');return
@@ -143,11 +252,12 @@ def cancel_online_order_v29(self):
         if not o:return
         if o.status=='COMPLETED':QMessageBox.warning(self,'Online Orders','Completed orders must be handled through the normal returns/refunds workflow.');return
         if o.status=='CANCELLED':return
+        if not _transition_online_order(s,oid,'CANCELLED','VOID'):QMessageBox.warning(self,'Online Orders','This order has already been completed or cancelled. Refresh and try again.');return
         items=s.query(WebsiteOrderItem).filter_by(order_id=o.id).all()
         for i in items:
-            p=s.query(Product).filter(Product.id==i.product_id).with_for_update().first() if DATABASE_MODE=='network' else s.get(Product,i.product_id)
-            if p:p.quantity=(p.quantity or 0)+(i.quantity or 0)
-        o.status='CANCELLED';o.payment_status='VOID';o.updated_at=datetime.now();s.add(Audit(employee_id=self.e.id,action='WEBSITE_ORDER_CANCELLED',details=f'{o.order_number} • stock restored'));s.commit()
+            restored=s.query(Product).filter(Product.id==i.product_id).update({Product.quantity:func.coalesce(Product.quantity,0)+(i.quantity or 0)},synchronize_session=False)
+            if restored!=1:raise RuntimeError('Reserved product is unavailable')
+        s.add(Audit(employee_id=self.e.id,action='WEBSITE_ORDER_CANCELLED',details=f'{o.order_number} • stock restored'));s.commit()
     refresh_online_orders_v29(self);self.refresh()
 
 def _postgres_services():

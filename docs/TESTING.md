@@ -1,5 +1,21 @@
 # DPN Aqua Labs Testing
 
+## Core regression suite
+
+Install the root and website requirements in an isolated Python environment, then run `python tools/run_tests.py`. The runner discovers `tests/test_*.py`; it does not automatically run the root-level `QA_*.py` scripts. For manual test runs, set `DPN_FORCE_LOCAL_DATABASE=1`, point `LOCALAPPDATA` to a new temporary directory, and use `QT_QPA_PLATFORM=offscreen` where an interactive display is unavailable. Do not point tests at a store database.
+
+The startup regression uses temporary application data and mocks Hub, mobile server, scheduler, and dialog execution. The website regression uses a temporary SQLite database and tests guest-order isolation and template rendering. Neither substitutes for interactive UI, real-device, or production-network validation.
+
+Checkout regressions synchronize competing desktop, mobile, and website requests against temporary SQLite inventory. Payment references and desktop dialogs are simulated; no physical payment, receipt, or drawer action is performed. A separate website test exercises a local Store Hub transport. These tests do not establish PostgreSQL concurrency behavior or cover every inventory-changing workflow.
+
+The website checkout JavaScript regression uses Node.js and isolated browser API doubles; unittest reports a skip when Node.js is unavailable. The website order tests cover retry keys, changed payloads, additive schema creation, and a sequential local Hub transport. Fulfillment tests exercise concurrent completion/cancellation and injected database failures without real payment or hardware actions.
+
+Mobile checkout tests cover matching and conflicting retry keys, cash-audit replay, additive schema creation, authenticated loopback HTTP, and sequential local Hub transport. The mobile checkout JavaScript regression also requires Node.js and uses a simulated timeout. No real card authorization or physical cash operation is performed.
+
+Cash integrity regressions use temporary databases and mocked dialogs/hardware. They cover tender classification, drawer and refund attribution, pickup payment evidence, incomplete closed drawers, current safe counts, end-of-day duplicate-post claims, rollback, and sequential local Hub transport. An initialized operating safe requires a count even at zero balance; later safe transactions or voids require a recount. These tests do not prove that every business operation is serialized against end-of-day readiness.
+
+Additional cash tests exercise concurrent safe withdrawals, safe transfers and counts, deposit claims and voids, drawer drops and closes, and terminal drawer opening. They include loopback Hub coverage and failure injection. The additive guard tables coordinate only updated clients; older clients can bypass them. Invalid historical safe or custody amounts stop affected operations without changing the records and require manager/support investigation.
+
 Release builds run production-safe checks before PyInstaller packaging:
 
 1. Isolated in-memory database/bootstrap integration test.

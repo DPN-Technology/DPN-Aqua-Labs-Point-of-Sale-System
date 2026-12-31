@@ -12,14 +12,15 @@ import json
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import or_
+from sqlalchemy import and_, func, or_
 
 from .db import (
     Alert, BreakEntry, CashSession, CashSessionTerminal, CashTenderAudit, CashSafeDrop,
-    EndOfDay, MaintenanceWorkOrder, PaymentRecord, Return, Sale, SafeCashCount, Session,
+    EndOfDay, MaintenanceWorkOrder, PaymentRecord, Return, Sale, SafeCashCount, SafeCashTransaction, Session,
     SpecialOrder, TimeClockRequest, TimeEntry,
 )
 from .returns_cash_office import drawer_metrics as cash_office_drawer_metrics, safe_cash_balance, deposit_custody_balance
+from .retail import CASH_TENDER_LABELS, EXTERNAL_PAYMENT_LABELS
 
 OPEN_WORK_ORDERS = {"OPEN", "ASSIGNED", "IN PROGRESS", "OVERDUE"}
 
@@ -51,7 +52,7 @@ def build_readiness(business_date: date | str) -> dict:
         # Any drawer that crossed into the business day is part of the close.
         drawers = s.query(CashSession).filter(
             CashSession.opened_at < end,
-            or_(CashSession.closed_at >= start, CashSession.status == "OPEN"),
+            or_(CashSession.closed_at >= start, CashSession.status == "OPEN", and_(CashSession.status == "CLOSED",CashSession.closed_at.is_(None))),
         ).order_by(CashSession.opened_at, CashSession.id).all()
         drawer_ids = [x.id for x in drawers]
         terminal_links = {
@@ -75,7 +76,7 @@ def build_readiness(business_date: date | str) -> dict:
         # or when a legacy/failed checkout skipped CashTenderAudit creation.
         cash_sales = s.query(Sale).filter(
             Sale.created_at >= start, Sale.created_at < end,
-            Sale.status == "COMPLETED", Sale.payment_method == "Cash",
+            Sale.status == "COMPLETED", func.upper(func.trim(Sale.payment_method)).in_(CASH_TENDER_LABELS),
         ).all()
         cash_sale_ids = [x.id for x in cash_sales]
         cash_audits = (
@@ -103,7 +104,7 @@ def build_readiness(business_date: date | str) -> dict:
 
         card_sales = s.query(Sale).filter(
             Sale.created_at >= start, Sale.created_at < end,
-            Sale.status == "COMPLETED", Sale.payment_method == "Card",
+            Sale.status == "COMPLETED", func.upper(func.trim(Sale.payment_method)).in_(EXTERNAL_PAYMENT_LABELS),
         ).all()
         card_ids = [x.id for x in card_sales]
         payment_by_sale = {
@@ -127,6 +128,12 @@ def build_readiness(business_date: date | str) -> dict:
 
         safe_expected = safe_cash_balance(s)
         latest_safe_count = s.query(SafeCashCount).filter_by(business_date=business_date_str).order_by(SafeCashCount.id.desc()).first()
+        safe_initialized = s.query(SafeCashTransaction.id).first() is not None
+        safe_count_stale = bool(latest_safe_count and (
+            abs(float(latest_safe_count.expected or 0)-safe_expected)>=0.005 or
+            s.query(SafeCashTransaction.id).filter(or_(SafeCashTransaction.created_at>latest_safe_count.created_at,SafeCashTransaction.voided_at>latest_safe_count.created_at)).first() is not None
+        ))
+        safe_count_ready = (latest_safe_count is not None and not safe_count_stale) or (latest_safe_count is None and not safe_initialized and abs(safe_expected)<0.005)
         safe_counted = float(latest_safe_count.counted if latest_safe_count else safe_expected)
         safe_variance = float(latest_safe_count.variance if latest_safe_count else 0)
         deposit_custody = deposit_custody_balance(s)
@@ -144,8 +151,8 @@ def build_readiness(business_date: date | str) -> dict:
                  f"{len(open_entries)} employee shift(s) remain open." if open_entries else "No employee is still clocked in."),
             _row("breaks_ended", "All breaks are ended", not open_breaks, len(open_breaks),
                  f"{len(open_breaks)} break(s) remain open." if open_breaks else "No active breaks remain."),
-            _row("card_settled", "Every card sale has an approved processor reference", not unsettled_cards, len(unsettled_cards),
-                 "Unsettled card sales: " + ", ".join(f"#{x.id}" for x in unsettled_cards) if unsettled_cards else "All card payments have approval/reference records."),
+            _row("card_settled", "Every card sale has an approved processor reference; online payments are also verified", not unsettled_cards, len(unsettled_cards),
+                  "Unsettled external payments: " + ", ".join(f"#{x.id}" for x in unsettled_cards) if unsettled_cards else "All card and online payments have approval/reference records."),
             _row("time_requests", "Pending time-clock corrections reviewed", not pending_time, len(pending_time),
                  f"{len(pending_time)} punch correction request(s) remain pending." if pending_time else "No pending punch corrections.", "WARNING"),
             _row("critical_alerts", "Critical aquarium/store alerts reviewed", critical_alerts == 0, critical_alerts,
@@ -154,10 +161,10 @@ def build_readiness(business_date: date | str) -> dict:
                  f"{overdue_maintenance} overdue maintenance work order(s)." if overdue_maintenance else "No overdue maintenance work orders.", "WARNING"),
             _row("orders", "Open orders/deposits reviewed", open_orders == 0, open_orders,
                  f"{open_orders} open order/deposit record(s)." if open_orders else "No open special orders/deposits.", "WARNING"),
-            _row("safe_cash_count", "Operating Safe Cash counted for close", latest_safe_count is not None or abs(safe_expected) < 0.005,
-                 0 if latest_safe_count is not None or abs(safe_expected) < 0.005 else 1,
-                 (f"Safe Cash counted ${safe_counted:,.2f}; expected ${safe_expected:,.2f}; variance ${safe_variance:+,.2f}." if latest_safe_count else
-                  ("Safe Cash fund is zero / not initialized." if abs(safe_expected) < 0.005 else f"Safe Cash expected balance is ${safe_expected:,.2f}; perform a Safe Cash count before closing.")), "WARNING"),
+              _row("safe_cash_count", "Operating Safe Cash counted for close", safe_count_ready,
+                  0 if safe_count_ready else 1,
+                  ("Safe Cash changed after the latest count; count it again before closing." if safe_count_stale else f"Safe Cash counted ${safe_counted:,.2f}; expected ${safe_expected:,.2f}; variance ${safe_variance:+,.2f}." if latest_safe_count else
+                  ("Safe Cash fund is not initialized." if not safe_initialized and abs(safe_expected)<0.005 else f"Safe Cash expected balance is ${safe_expected:,.2f}; perform a Safe Cash count before closing."))),
             _row("deposit_custody", "Pending deposit custody reviewed", deposit_custody < 0.005,
                  1 if deposit_custody >= 0.005 else 0,
                  f"${deposit_custody:,.2f} remains in deposit custody awaiting bank deposit." if deposit_custody >= 0.005 else "No pending deposit drops remain in custody.", "WARNING"),
@@ -184,7 +191,7 @@ def build_readiness(business_date: date | str) -> dict:
                 "safe_cash_return_total": float(drawer_metric_map.get(d.id, {}).get("safe_cash_return_total", 0)),
                 "cash_refund_total": float(drawer_metric_map.get(d.id, {}).get("cash_refund_total", 0) + drawer_metric_map.get(d.id, {}).get("legacy_cash_refunds", 0)),
                 "status": str(d.status or ""),
-                "reconciled": bool(str(d.status or "").upper() == "CLOSED" and d.closing is not None and d.expected is not None and d.variance is not None),
+                "reconciled": bool(str(d.status or "").upper() == "CLOSED" and d.closed_at is not None and d.closing is not None and d.expected is not None and d.variance is not None),
             })
 
     blockers = [x for x in checks if x["severity"] == "BLOCKER" and not x["passed"]]

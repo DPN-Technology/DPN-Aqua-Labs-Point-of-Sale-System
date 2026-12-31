@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app.retail import calculate_sale_totals, points_earned, tier_for_points
+from app.retail import calculate_sale_totals, points_earned, tier_for_points, positive_quantity
 from app.retail_hardware import normalize_barcode, PaymentError, _safe_bridge_url, process_bridge_payment
 
 
@@ -31,6 +31,13 @@ class TestRetailRules(unittest.TestCase):
         self.assertAlmostEqual(totals.taxable_subtotal, 18.0)
         self.assertAlmostEqual(totals.tax, 1.08)
         self.assertAlmostEqual(totals.total, 23.58)
+
+    def test_quantity_requires_a_positive_integer(self):
+        self.assertEqual(positive_quantity(3), 3)
+        self.assertEqual(positive_quantity(' 3 '), 3)
+        for value in (0, -1, 1.5, True, None, 'invalid'):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                positive_quantity(value)
 
     def test_tax_exempt(self):
         product = SimpleNamespace(price=100.0, taxable=True)

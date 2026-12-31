@@ -7,6 +7,10 @@ Use this index as the starting point for POS engineering, store operations, secu
 - [Project Showcase](../SHOWCASE.md) — concise product presentation and repository guide.
 - [Project README](../README.md) — product overview, capabilities, installation, and current status.
 - [Architecture](ARCHITECTURE.md) — register, hub/API, inventory, cash, maintenance, mobile, and reliability architecture.
+- [Engineering audit progress](reports/ENGINEERING_AUDIT_2026-12-30.md) — verified findings, baseline results, and remaining work for the current development branch.
+- [Website orders API](api/WEBSITE_ORDERS.md) — order creation, retry keys, and POS fulfillment boundaries.
+- [Mobile checkout API](api/MOBILE_CHECKOUT.md) — authenticated sales, retry keys, and payment verification boundaries.
+- [Cash transaction guards](decisions/2026-12-30-cash-transaction-guards.md) — concurrency decision, compatibility, and deployment limits.
 - [Security Policy](../SECURITY.md) — vulnerability reporting and protected-data guidance.
 - [Contributing](../CONTRIBUTING.md) — development and review workflow.
 - [Support](../SUPPORT.md) — support and issue-report expectations.

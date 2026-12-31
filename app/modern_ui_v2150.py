@@ -25,6 +25,7 @@ from .modern_ui_v19 import _ensure_account
 from .modern_ui_v24 import _button, _has_manager_access
 from .modern_ui_v25 import _open_cash_session_for_terminal, _signed_money
 from .retail import retail_settings
+from .returns_cash_office import void_deposit_drop
 from .register_peripherals import (
     available_printers, drawer_hardware_status, ensure_customer_display,
     kick_cash_drawer, print_receipt_html, receipt_hardware_status, receipt_html,
@@ -178,10 +179,10 @@ def v2150_void_safe_drop(self):
         except Exception:return
     reason,ok=QInputDialog.getText(self,"Void Safe Drop","Reason for voiding this safe drop:")
     if not ok or not reason.strip():return
-    with Session() as s:
-        drop=s.get(CashSafeDrop,int(did))
-        if not drop or drop.status!="POSTED": QMessageBox.warning(self,"Deposit Drop","That safe drop is already void or unavailable.");return
-        drop.status="VOID";drop.voided_at=datetime.now();drop.voided_by_id=self.e.id;drop.void_reason=reason.strip();s.add(Audit(employee_id=self.e.id,action="CASH_SAFE_DROP_VOID",details=f"Voided safe drop #{drop.id}: {reason.strip()}"));s.commit()
+    try:void_deposit_drop(self.e.id,int(did),reason,audit_action='CASH_SAFE_DROP_VOID')
+    except ValueError as ex:QMessageBox.warning(self,"Deposit Drop",str(ex));return
+    except Exception as ex:
+        _LOG.error('Deposit drop void failed (%s)',type(ex).__name__);QMessageBox.critical(self,"Deposit Drop","The void result could not be confirmed. Refresh and verify the drop before retrying.");return
     self.refresh()
 
 

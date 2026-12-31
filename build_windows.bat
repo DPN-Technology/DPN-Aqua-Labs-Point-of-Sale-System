@@ -162,6 +162,8 @@ echo.
 echo [2/8] Installing pinned build/runtime dependencies...
 "%PYTHON%" %PYTHON_ARGS% tools\build_stream.py --log "%DPN_BUILD_LOG%" -- "%VPY%" -m pip install --prefer-binary --retries 5 --timeout 60 -r "%CD%\requirements.txt"
 if errorlevel 1 goto :test_fail
+"%PYTHON%" %PYTHON_ARGS% tools\build_stream.py --log "%DPN_BUILD_LOG%" -- "%VPY%" -m pip install --prefer-binary --retries 5 --timeout 60 -r "%CD%\website\requirements.txt"
+if errorlevel 1 goto :test_fail
 "%PYTHON%" %PYTHON_ARGS% tools\build_stream.py --log "%DPN_BUILD_LOG%" -- "%VPY%" -m pip install --prefer-binary --retries 5 --timeout 60 "pyinstaller>=6.11,<7"
 if errorlevel 1 goto :test_fail
 

@@ -9,6 +9,10 @@ Use this index as the starting point for POS engineering, store operations, secu
 - [Repository Structure & Code Ownership](PROJECT_STRUCTURE.md) — top-level layout, module ownership, platform boundaries, and safe refactoring guidance.
 - [Architecture](ARCHITECTURE.md) — register, hub/API, inventory, cash, maintenance, mobile, and reliability architecture.
 - [Development](DEVELOPMENT.md) — local setup, test commands, Android builds, and safe change process.
+- [Testing Guide](TESTING_GUIDE.md) — core, Android, website, hardware, and environment validation procedures.
+- [Project Status](PROJECT_STATUS.md) — current merge-candidate status and remaining environment-dependent checks.
+- [Release Readiness](RELEASE_READINESS.md) — merge and release gate checklist.
+- [Cleanup Audit](CLEANUP_AUDIT.md) — retained compatibility layers, generated artifacts, and safe-removal decisions.
 - [Engineering audit progress](reports/ENGINEERING_AUDIT_2026-12-30.md) — verified findings, baseline results, and remaining work for the current development branch.
 - [Final implementation report](reports/ENGINEERING_AUDIT_2026-12-31.md) — final merge-candidate implementation and environment verification report.
 - [Website orders API](api/WEBSITE_ORDERS.md) — order creation, retry keys, and POS fulfillment boundaries.

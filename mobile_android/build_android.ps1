@@ -33,11 +33,14 @@ $yes = (1..100 | ForEach-Object {'y'}) -join "`n"
 $yes | & $SdkManager --licenses | Out-Null
 & $SdkManager 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0'
 if($LASTEXITCODE -ne 0){throw 'Android SDK package installation failed.'}
-$GradleDir=Join-Path $Tools 'gradle-9.5.0'
+$GradleDir=Join-Path $Tools 'gradle-9.6.0'
 if(-not (Test-Path (Join-Path $GradleDir 'bin\gradle.bat'))){
-  $Zip=Join-Path $Tools 'gradle-9.5.0-bin.zip'
-  Write-Host 'Downloading Gradle 9.5.0...'
-  Invoke-WebRequest -UseBasicParsing 'https://services.gradle.org/distributions/gradle-9.5.0-bin.zip' -OutFile $Zip
+  $Zip=Join-Path $Tools 'gradle-9.6.0-bin.zip'
+  Write-Host 'Downloading Gradle 9.6.0...'
+  Invoke-WebRequest -UseBasicParsing 'https://services.gradle.org/distributions/gradle-9.6.0-bin.zip' -OutFile $Zip
+  $expected='bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c3620d62a529a01'
+  $actual=(Get-FileHash $Zip -Algorithm SHA256).Hash.ToLowerInvariant()
+  if($actual -ne $expected){throw "Gradle distribution checksum mismatch. Expected $expected, got $actual"}
   Expand-Archive -Force $Zip $Tools
 }
 $Gradle=Join-Path $GradleDir 'bin\gradle.bat'

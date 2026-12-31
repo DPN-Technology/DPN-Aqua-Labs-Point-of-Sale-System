@@ -1,0 +1,75 @@
+name: Android Mobile Build
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-mobile-build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android-debug-apk:
+    name: Android Debug APK (JDK 17 / Gradle 9.6.0)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${ANDROID_HOME:?GitHub runner Android SDK is not configured}"
+          sdkmanager="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$sdkmanager" ]]; then
+            sdkmanager="$(find "${ANDROID_HOME}/cmdline-tools" -type f -name sdkmanager -perm -u+x | sort | tail -n1)"
+          fi
+          [[ -x "$sdkmanager" ]] || { echo "::error::Android sdkmanager was not found under ANDROID_HOME"; exit 1; }
+          # sdkmanager closes its input after consuming the licenses; disable
+          # pipefail for this pipeline so yes(1)'s expected SIGPIPE is ignored.
+          set +o pipefail
+          yes | "$sdkmanager" --licenses >/dev/null
+          set -o pipefail
+          "$sdkmanager" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Download and verify Gradle 9.6.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="${RUNNER_TEMP}/gradle-9.6.0-bin.zip"
+          curl --fail --location --silent --show-error \
+            "https://services.gradle.org/distributions/gradle-9.6.0-bin.zip" \
+            --output "$archive"
+          echo "bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c3620d62a529a01  $archive" | sha256sum --check
+          unzip -q "$archive" -d "${RUNNER_TEMP}"
+
+      - name: Build Android debug APK
+        working-directory: mobile_android/DPN_Aqua_Labs_Mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          "${RUNNER_TEMP}/gradle-9.6.0/bin/gradle" \
+            --no-daemon --stacktrace clean assembleDebug
+
+      - name: Preserve Android debug APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dpn-aqua-labs-mobile-debug-apk
+          path: mobile_android/DPN_Aqua_Labs_Mobile/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+          if-no-files-found: error

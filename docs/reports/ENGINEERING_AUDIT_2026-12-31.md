@@ -59,7 +59,7 @@ No production deployment or public browser account was used.
 - Full core suite: 96 tests passed in 166.811 seconds.
 - Python compilation: passed.
 - JavaScript syntax: passed for the mobile PWA and website scripts.
-- Documentation link validation: passed across 90 Markdown files.
+- Documentation link validation: passed across 96 Markdown files.
 - Gitleaks full-history scan: no leaks found with the narrow UUID example allowlist.
 - Existing startup, cash-dialog, and cash-office QA scripts: passed in isolated data.
 - Android debug and release variants: passed local Gradle builds.
@@ -68,7 +68,7 @@ No production deployment or public browser account was used.
 
 ## CI and workflow status
 
-Final commit `951e892c71e50f8de5f55be12b1bb1bde0a6adec` passed Android debug build, CI, cross-platform Windows/Linux matrices, runtime recovery, Gitleaks/full-history secret scanning, CodeQL, repository health, security gates, dependency audit, and supply-chain validation on the exact PR head. The Supply Chain inventory context may remain neutral while required validation checks are successful.
+Final commit `0d665b681eabc81d87861c9bd8b33bf4ec420465` passed Android debug build, CI, cross-platform Windows/Linux matrices, runtime recovery, Gitleaks/full-history secret scanning, CodeQL, repository health, security gates, dependency audit, and supply-chain validation on the exact PR head. The Supply Chain inventory context may remain neutral while required validation checks are successful.
 
 ## Remaining environment limitations
 

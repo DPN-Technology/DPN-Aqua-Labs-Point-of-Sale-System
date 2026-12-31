@@ -1,6 +1,6 @@
 # DPN Aqua Labs Project Status
 
-**Status:** Merge candidate with explicit environment-dependent validation remaining
+**Status:** Code-complete and CI-green merge candidate; manual environment validation remains
 **Branch:** `feature/register-hardware-diagnostics-v1`
 **Target:** `main`
 
@@ -26,4 +26,4 @@
 
 ## Merge gate
 
-The final PR head `951e892c71e50f8de5f55be12b1bb1bde0a6adec` has passed the required GitHub Actions and security checks. Merge remains gated by the external physical, production-network, and visual-device validation listed above. A local green suite and exact-head CI are both necessary but do not replace physical certification.
+Final PR head `0d665b681eabc81d87861c9bd8b33bf4ec420465` has passed all required GitHub Actions and security checks, including Android build, CI, Ubuntu and Windows matrices, runtime recovery, full-history secret scanning, CodeQL, repository health, supply-chain, and the elevated green gate. Merge remains gated by the external physical, production-network, and visual-device validation listed above. A local green suite and exact-head CI are both necessary but do not replace physical certification.

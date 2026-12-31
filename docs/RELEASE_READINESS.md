@@ -3,6 +3,7 @@
 ## Required merge gates
 
 - Final PR head passes all required GitHub Actions checks.
+  - Exact head `0d665b681eabc81d87861c9bd8b33bf4ec420465`: passed Android, CI, Ubuntu and Windows Python matrices, runtime recovery, full-history secret scanning, CodeQL, repository health, supply-chain, and elevated security gates.
 - Python suite passes in the isolated CI environments.
 - Android debug build passes with the pinned wrapper and SDK.
 - Secret, CodeQL, supply-chain, runtime, and repository-health checks pass.

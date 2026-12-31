@@ -9,6 +9,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.retail import calculate_sale_totals, points_earned, tier_for_points, positive_quantity
 from app.retail_hardware import normalize_barcode, PaymentError, _safe_bridge_url, process_bridge_payment
+from app.register_hardware_diagnostics import hardware_diagnostics, normalized_scanner_test
 
 
 class TestRetailRules(unittest.TestCase):
@@ -54,6 +55,45 @@ class TestRetailRules(unittest.TestCase):
 
     def test_scanner_preserves_leading_zeroes(self):
         self.assertEqual(normalize_barcode(" 0012345\r\n"), "0012345")
+
+    def test_hardware_diagnostics_manual_defaults_are_optional(self):
+        report = hardware_diagnostics({}, printer_names=[])
+        devices = {item["device"]: item for item in report["devices"]}
+        self.assertEqual(report["overall_status"], "READY")
+        self.assertEqual(devices["scanner"]["status"], "READY")
+        self.assertEqual(devices["receipt_printer"]["status"], "MANUAL")
+        self.assertEqual(devices["cash_drawer"]["status"], "MANUAL")
+        self.assertEqual(devices["payment_terminal"]["status"], "NOT_CONFIGURED")
+
+    def test_hardware_diagnostics_refresh_has_no_physical_side_effects(self):
+        config = {"retail_hardware": {"cash_drawer": {"mode": "printer_escpos", "printer_name": "Mock Drawer Printer", "auto_open_on_cash": True}}}
+        report = hardware_diagnostics(config, printer_names=["Mock Drawer Printer"])
+        drawer = next(item for item in report["devices"] if item["device"] == "cash_drawer")
+        self.assertEqual(drawer["status"], "READY")
+        self.assertIn("refresh does not pulse", drawer["next_action"])
+
+    def test_hardware_diagnostics_flags_unsupported_drawer_mode(self):
+        config = {"retail_hardware": {"cash_drawer": {"mode": "vendor_unknown"}}}
+        report = hardware_diagnostics(config, printer_names=[])
+        drawer = next(item for item in report["devices"] if item["device"] == "cash_drawer")
+        self.assertEqual(drawer["status"], "DEGRADED")
+        self.assertEqual(report["overall_status"], "DEGRADED")
+
+    def test_hardware_diagnostics_finds_missing_configured_printer(self):
+        config = {"retail_hardware": {"receipt": {"auto_print": True, "printer_name": "Missing Receipt"}}}
+        report = hardware_diagnostics(config, printer_names=["Other Printer"])
+        receipt = next(item for item in report["devices"] if item["device"] == "receipt_printer")
+        self.assertEqual(receipt["status"], "NOT_FOUND")
+        self.assertEqual(report["overall_status"], "DEGRADED")
+
+    def test_hardware_diagnostics_bridge_is_not_contacted_or_exposed(self):
+        config = {"retail_hardware": {"payment": {"mode": "bridge", "terminal_name": "Front Reader", "bridge_url": "https://reader.example.invalid/pay?api_token=secret", "api_token": "secret-token"}}}
+        report = hardware_diagnostics(config, printer_names=[])
+        payment = next(item for item in report["devices"] if item["device"] == "payment_terminal")
+        rendered = json.dumps(report)
+        self.assertEqual(payment["status"], "NOT_TESTED")
+        self.assertNotIn("secret", rendered.lower())
+        self.assertEqual(normalized_scanner_test(" 0012345 "), "0012345")
 
 
     def test_payment_bridge_round_trip_contains_no_card_data(self):

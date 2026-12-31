@@ -1,6 +1,6 @@
 # Register Hardware Diagnostics & Readiness — v1
 
-**Status:** Active development scope  
+**Status:** Implemented for desktop v1; Android and physical-device validation remain separate
 **Target:** DPN Aqua Labs POS desktop application  
 **Parent roadmap item:** Deepen register hardware integrations
 
@@ -78,24 +78,24 @@ The overall register summary should distinguish required failures from optional 
 
 ## Implementation plan
 
-- [ ] Add a focused hardware-diagnostics service that composes the existing helper functions and returns the status contract above.
-- [ ] Keep the service testable with injected/mocked printer and platform information; unit tests must not require physical hardware.
-- [ ] Add the Hardware Diagnostics view to the existing manager-facing retail/system administration area.
-- [ ] Add a scan-test interaction that does not create a sale or alter inventory.
-- [ ] Add safe, explicit test-print and drawer-test actions with role checks and confirmation; do not invoke them during status refresh.
-- [ ] Add tests for default/manual configurations, missing configured printers, unsupported drawer modes, bridge configuration versus proven reachability, and sensitive-data redaction.
-- [ ] Document the status meanings and Windows workstation validation steps.
+- [x] Add a focused hardware-diagnostics service that composes the existing helper functions and returns the status contract above.
+- [x] Keep the service testable with injected/mocked printer and platform information; unit tests must not require physical hardware.
+- [x] Add the Hardware Diagnostics view to the existing manager-facing retail/system administration area.
+- [x] Add a scan-test interaction that does not create a sale or alter inventory.
+- [x] Add safe, explicit test-print and drawer-test actions with role checks and confirmation; do not invoke them during status refresh.
+- [x] Add tests for default/manual configurations, missing configured printers, unsupported drawer modes, bridge configuration versus proven reachability, and sensitive-data redaction.
+- [x] Document the status meanings and Windows workstation validation steps.
 
 ## Acceptance criteria
 
-- [ ] One view reports scanner, receipt printer, cash drawer, and payment-terminal status for the current workstation.
-- [ ] Status labels accurately distinguish configured, available, unavailable, intentionally manual, and untested states.
-- [ ] Refresh is read-only and does not print, pulse a drawer, contact a payment authorization endpoint, or mutate sales/inventory.
-- [ ] Optional hardware being disabled does not falsely mark a normal register unhealthy.
-- [ ] No credentials or payment-card data appear in UI diagnostics, output payloads, or test logs.
-- [ ] Unit tests run without connected printers, scanners, drawers, or payment hardware.
-- [ ] Existing checkout, cash-office, receipt, drawer, and payment workflows remain unchanged outside the explicitly invoked diagnostic actions.
-- [ ] CI, security, and recovery gates remain enabled and pass.
+- [x] One view reports scanner, receipt printer, cash drawer, and payment-terminal status for the current workstation.
+- [x] Status labels accurately distinguish configured, available, unavailable, intentionally manual, and untested states.
+- [x] Refresh is read-only and does not print, pulse a drawer, contact a payment authorization endpoint, or mutate sales/inventory.
+- [x] Optional hardware being disabled does not falsely mark a normal register unhealthy.
+- [x] No credentials or payment-card data appear in UI diagnostics, output payloads, or test logs.
+- [x] Unit tests run without connected printers, scanners, drawers, or payment hardware.
+- [x] Existing checkout, cash-office, receipt, drawer, and payment workflows remain unchanged outside the explicitly invoked diagnostic actions.
+- [ ] CI, security, and recovery gates remain enabled and pass; rerun after these local changes.
 
 ## Out of scope for v1
 

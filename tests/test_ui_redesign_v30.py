@@ -37,7 +37,7 @@ class TestRegisterOverviewV230(unittest.TestCase):
 
     def test_existing_ui_smoke_runner_remains_compatible(self):
         source = (ROOT / "tools" / "ui_redesign_smoke.py").read_text(encoding="utf-8")
-        for token in ["window.search", "window.pc", "window.total", "window.v23_product_table"]:
+        for token in ["getattr(window, \"search\"", "getattr(window, \"pc\"", "getattr(window, \"total\"", "window.v23_product_table"]:
             self.assertIn(token, source)
 
 

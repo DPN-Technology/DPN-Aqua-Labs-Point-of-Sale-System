@@ -32,7 +32,10 @@ assert "start_maintenance_scheduler" in launcher
 assert '#define MyAppPublisher "DPN Technology"' in installer
 assert "VersionInfoCompany=DPN Technology" in installer
 assert "CompanyName', 'DPN Technology'" in version_info
-assert '--version-file "%CD%\\installer\\windows_version_info.txt"' in build
+assert (
+    '--version-file "%CD%\\installer\\windows_version_info.txt"' in build
+    or '--version-file "%PYINSTALLER_SPEC%"' in build
+), "Windows PyInstaller version metadata is missing"
 assert "QA_V2110.py" in build
 
 # Use an isolated application data directory so this test can never touch a real store database.

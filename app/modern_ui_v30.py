@@ -23,6 +23,18 @@ from .retail_hardware import payment_status, scanner_status
 
 _LOG = logging.getLogger(__name__)
 
+
+class _V30ResponsivePage(QWidget):
+    def __init__(self, resize_callback=None):
+        super().__init__()
+        self._v30_resize_callback = resize_callback
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if self._v30_resize_callback:
+            QTimer.singleShot(0, lambda: self._v30_resize_callback(self.width(), self.height()))
+
+
 V30_STYLE = r"""
 QFrame#v30Header { background:#11101A; border:1px solid #302641; border-radius:10px; }
 QFrame#v30Surface { background:#101117; border:1px solid #292B36; border-radius:10px; }
@@ -93,7 +105,7 @@ def _panel(title, subtitle=""):
 
 def pos_v30(self):
     """Build a compact, viewport-first POS workspace using existing handlers."""
-    page = QWidget()
+    page = _V30ResponsivePage()
     root = QVBoxLayout(page)
     root.setContentsMargins(8, 7, 8, 8)
     root.setSpacing(7)
@@ -132,9 +144,10 @@ def pos_v30(self):
         hh.addWidget(_button(label, callback, danger=danger))
     root.addWidget(header)
 
-    workspace = QSplitter(Qt.Horizontal)
-    workspace.setChildrenCollapsible(False)
-    workspace.setHandleWidth(5)
+    workspace = QWidget()
+    workspace_layout = QHBoxLayout(workspace)
+    workspace_layout.setContentsMargins(0, 0, 0, 0)
+    workspace_layout.setSpacing(5)
 
     # Catalog side: search and filters remain fixed while only results scroll.
     catalog, catalog_layout = _panel("PRODUCT CATALOG", "Double-click a row to add")
@@ -194,7 +207,7 @@ def pos_v30(self):
     self.v2109_payment_status.setObjectName("v23Good" if payment_ok else "v23Warn")
     product_footer.addWidget(self.v2109_payment_status)
     catalog_layout.addLayout(product_footer)
-    workspace.addWidget(catalog)
+    workspace_layout.addWidget(catalog, 3)
 
     # Cart side: only the line-item region scrolls; totals and tender actions stay put.
     sale, sale_layout = _panel("CURRENT SALE", "Cart and payment")
@@ -203,6 +216,9 @@ def pos_v30(self):
     self.customer.setMinimumHeight(32)
     self.customer.currentIndexChanged.connect(self.v23_customer_changed)
     customer_row.addWidget(self.customer, 1)
+    self.v19_customer_summary = QLabel("Walk-in customer")
+    self.v19_customer_summary.setObjectName("v30Muted")
+    customer_row.addWidget(self.v19_customer_summary)
     customer_row.addWidget(_button("＋ Customer", self.add_customer))
     sale_layout.addLayout(customer_row)
 
@@ -281,10 +297,16 @@ def pos_v30(self):
         payments.addWidget(button, index // 2, index % 2)
     sale_layout.addLayout(payments)
 
-    workspace.addWidget(sale)
-    workspace.setStretchFactor(0, 3)
-    workspace.setStretchFactor(1, 2)
-    workspace.setSizes([760, 500])
+    sale.setMinimumWidth(300)
+    sale.setMaximumWidth(800)
+    workspace_layout.addWidget(sale, 2)
+    def resize_pos(width, height):
+        compact_width = max(420, min(1500, int(width * 0.38)))
+        sale.setMaximumWidth(compact_width)
+
+    page._v30_resize_callback = resize_pos
+    self._v30_resize_pos = lambda: resize_pos(page.width(), page.height())
+    resize_pos(page.width(), page.height())
     root.addWidget(workspace, 1)
 
     self._v30_scan_shortcut = QShortcut(QKeySequence("F6"), page)
@@ -299,7 +321,7 @@ def pos_v30(self):
 
 def dashboard_v30(self):
     """A cleaner Overview with live metrics and focused operational tables."""
-    page = QWidget()
+    page = _V30ResponsivePage()
     root = QVBoxLayout(page)
     root.setContentsMargins(10, 8, 10, 9)
     root.setSpacing(9)
@@ -320,6 +342,11 @@ def dashboard_v30(self):
     self.v19_business_state = QLabel("STORE STATUS · CHECKING")
     self.v19_business_state.setObjectName("v23Badge")
     hh.addWidget(self.v19_business_state)
+    self.v30_refresh_label = QLabel("UPDATED · CHECKING")
+    self.v30_refresh_label.setObjectName("v30Muted")
+    hh.addWidget(self.v30_refresh_label)
+    refresh_button = _button("Refresh", lambda: refresh_v30(self))
+    hh.addWidget(refresh_button)
     hh.addWidget(_button("New Sale", lambda: self.go("POS"), primary=True))
     hh.addWidget(_button("Receive Stock", lambda: self.go("Purchasing")))
     root.addWidget(hero)
@@ -328,8 +355,10 @@ def dashboard_v30(self):
     metrics.setContentsMargins(0, 0, 0, 0)
     metrics.setHorizontalSpacing(8)
     metrics.setVerticalSpacing(8)
+    v30_metric_cards = []
     specs = [
         ("TODAY'S REVENUE", "—", "Completed sales", "m1", True),
+        ("AVERAGE TICKET", "—", "Completed sales average", "v30_avg_ticket", False),
         ("TRANSACTIONS", "—", "Completed today", "v19_avg_ticket", False),
         ("UNITS ON HAND", "—", "Across inventory", "m2", False),
         ("LOW STOCK", "—", "At or below reorder point", "m3", False),
@@ -352,7 +381,21 @@ def dashboard_v30(self):
         box.addWidget(detail)
         metrics.addWidget(card, 0, index)
         setattr(self, attr, value)
+        v30_metric_cards.append(card)
+    # Older refresh overlays still maintain this compatibility field.
+    self.v19_open_orders = QLabel("0")
+    self.v19_open_orders.hide()
     root.addLayout(metrics)
+
+    def resize_overview(width, height):
+        columns = 6 if width >= 1200 else (3 if width >= 760 else 2)
+        for index, card in enumerate(v30_metric_cards):
+            metrics.removeWidget(card)
+            metrics.addWidget(card, index // columns, index % columns)
+
+    page._v30_resize_callback = resize_overview
+    self._v30_resize_overview = lambda: resize_overview(page.width(), page.height())
+    resize_overview(page.width(), page.height())
 
     lower = QSplitter(Qt.Horizontal)
     lower.setChildrenCollapsible(False)
@@ -372,6 +415,7 @@ def dashboard_v30(self):
         34,
     )
     attention_layout.addWidget(self.v19_tasks, 1)
+    self.v19_tasks.doubleClicked.connect(_open_v30_task)
     lower.addWidget(attention)
     lower.setStretchFactor(0, 3)
     lower.setStretchFactor(1, 2)
@@ -389,6 +433,21 @@ def dashboard_v30(self):
     status_row.addWidget(_button("Open Tank Control", lambda: self.go("Tank Control")))
     root.addWidget(status)
     return page
+
+
+def _open_v30_task(self, *_):
+    table = getattr(self, "v19_tasks", None)
+    if table is None:
+        return
+    row = table.currentRow()
+    if row < 0:
+        return
+    area_item = table.item(row, 1)
+    area = area_item.text().strip().lower() if area_item else ""
+    if area == "inventory":
+        self.go("Inventory")
+    elif area == "aquarium":
+        self.go("Tank Control")
 
 
 def refresh_v30(self):
@@ -412,7 +471,9 @@ def refresh_v30(self):
             revenue = sum(float(sale.total or 0) for sale in today_sales)
             units = sum(int(product.quantity or 0) for product in products)
             low_stock = [p for p in products if int(p.quantity or 0) <= int(p.reorder_point or 0)]
+            average_ticket = revenue / len(today_sales) if today_sales else 0
             self.m1.setText(_money(revenue))
+            self.v30_avg_ticket.setText(_money(average_ticket))
             self.v19_avg_ticket.setText(str(len(today_sales)))
             self.m2.setText(f"{units:,}")
             self.m3.setText(str(len(low_stock)))
@@ -453,13 +514,21 @@ def refresh_v30(self):
                 f"AQUARIUM FACILITY · {len(alerts)} OPEN ALERT(S)"
                 if alerts else "AQUARIUM FACILITY · NO OPEN ALERTS"
             )
+            if hasattr(self, "v30_refresh_label"):
+                self.v30_refresh_label.setText(datetime.now().strftime("UPDATED · %I:%M:%S %p"))
     except Exception:
         _LOG.exception("Overview v2.30 refresh failed")
 
 
 def page_v30(self, name):
     if name == "POS":
-        return pos_v30(self)
+        page = pos_v30(self)
+        try:
+            from .modern_ui_v2170 import _upgrade_pos
+            _upgrade_pos(self, page)
+        except Exception:
+            _LOG.exception("Could not apply existing customer and loyalty upgrade to v2.30 POS")
+        return page
     if name == "Dashboard":
         return dashboard_v30(self)
     return self._v30_old_page(name)
@@ -473,3 +542,49 @@ def apply_modern_ui_v30(Main):
     Main._v30_old_refresh = Main.refresh
     Main.page = page_v30
     Main.refresh = refresh_v30
+
+    _v30_old_go = getattr(Main, "go", None)
+
+    def go_v30(self, name):
+        if _v30_old_go:
+            _v30_old_go(self, name)
+        if name == "POS":
+            pos_page = self.pages.get("POS")
+
+            def enforce_pos_orientation():
+                if not pos_page:
+                    return
+                splits = pos_page.findChildren(QSplitter)
+                if not splits:
+                    return
+                workspace = splits[0]
+                if pos_page.width() < 1000:
+                    workspace.setMaximumWidth(pos_page.width())
+                    left_width = max(320, int(pos_page.width() * 0.51))
+                    right_width = max(300, pos_page.width() - left_width)
+                    workspace.setOrientation(Qt.Horizontal)
+                    workspace.setSizes([left_width, right_width])
+                else:
+                    workspace.setMaximumWidth(16777215)
+                    workspace.setOrientation(Qt.Horizontal)
+                    workspace.setSizes([int(pos_page.width() * 0.62), int(pos_page.width() * 0.38)])
+
+            enforce_pos_orientation()
+            for delay in (20, 100):
+                QTimer.singleShot(delay, enforce_pos_orientation)
+        callback = getattr(self, "_v30_resize_pos", None) if name == "POS" else getattr(self, "_v30_resize_overview", None)
+        if callback:
+            QTimer.singleShot(0, callback)
+
+    Main.go = go_v30
+
+    _v30_old_resize_event = getattr(Main, "resizeEvent", None)
+
+    def resize_event_v30(self, event):
+        if _v30_old_resize_event:
+            _v30_old_resize_event(self, event)
+        callback = getattr(self, "_v30_resize_pos", None) if getattr(self, "current_page", "") == "POS" else getattr(self, "_v30_resize_overview", None)
+        if callback:
+            QTimer.singleShot(0, callback)
+
+    Main.resizeEvent = resize_event_v30

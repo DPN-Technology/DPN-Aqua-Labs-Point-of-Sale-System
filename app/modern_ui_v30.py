@@ -175,7 +175,6 @@ def pos_v30(self):
         32,
     )
     self.v23_product_table.doubleClicked.connect(lambda *_: self.v23_add_selected())
-    self.v23_product_table.itemSelectionChanged.connect(self.v23_show_product)
     self.pos_products = self.v23_product_table
     catalog_layout.addWidget(self.v23_product_table, 1)
 

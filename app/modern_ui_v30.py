@@ -170,11 +170,12 @@ def pos_v30(self):
     catalog_layout.addLayout(filter_row)
 
     self.v23_product_table = _table(
-        self.modern_table(["SKU", "Product", "Category", "Price", "On Hand"]),
+        self.modern_table(["SKU", "Product", "Category", "Price", "On Hand", "Barcode"]),
         "v30Products",
         32,
     )
     self.v23_product_table.doubleClicked.connect(lambda *_: self.v23_add_selected())
+    self.v23_product_table.setColumnHidden(5, True)
     self.pos_products = self.v23_product_table
     catalog_layout.addWidget(self.v23_product_table, 1)
 

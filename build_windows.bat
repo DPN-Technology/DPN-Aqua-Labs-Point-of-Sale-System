@@ -55,6 +55,10 @@ set "PYIWORK=%BUILDROOT%\pyiwork"
 set "PYISPEC=%BUILDROOT%\spec"
 set "DIST=%BUILDROOT%\dist"
 set "RELEASE=%CD%\RELEASE"
+set "PROJECT_ROOT=%CD%"
+set "APP_LOGO=%PROJECT_ROOT%\assets\dpn_aqua_labs_logo.png"
+set "APP_ICON=%PROJECT_ROOT%\assets\dpn_aqua_labs.ico"
+set "PYINSTALLER_SPEC=%PROJECT_ROOT%\installer\windows_version_info.txt"
 
 rem ------------------------------------------------------------
 rem Locate CPython 3.12 specifically. Python 3.14 is intentionally
@@ -271,25 +275,25 @@ rem IMPORTANT: --specpath changes the working base PyInstaller uses when it
 rem writes the generated .spec file. Relative asset paths can then be resolved
 rem against .pyinstaller_spec instead of the project root. Use absolute paths
 rem for every bundled asset so the build is independent of spec location.
-if not exist "%CD%\assets\dpn_aqua_labs_logo.png" (
-    echo ERROR: Required asset is missing: %CD%\assets\dpn_aqua_labs_logo.png
-    goto :package_fail
-)
-if not exist "%CD%\assets\dpn_aqua_labs.ico" (
-    echo ERROR: Required icon is missing: %CD%\assets\dpn_aqua_labs.ico
-    goto :package_fail
-)
+if exist "%APP_LOGO%" goto :logo_found
+ echo ERROR: Required asset is missing: %APP_LOGO%
+ goto :package_fail
+:logo_found
+if exist "%APP_ICON%" goto :icon_found
+ echo ERROR: Required icon is missing: %APP_ICON%
+ goto :package_fail
+:icon_found
 echo [OK] Application assets verified.
 
 "%PYTHON%" %PYTHON_ARGS% tools\build_stream.py --log "%DPN_BUILD_LOG%" -- "%VPY%" -m PyInstaller --noconfirm --clean --windowed --onedir --noupx ^
   --name "DPN Aqua Labs" ^
-  --paths "%CD%" ^
-  --add-data "%CD%\assets;assets" ^
-  --add-data "%CD%\mobile_web;mobile_web" ^
+  --paths "%PROJECT_ROOT%" ^
+  --add-data "%PROJECT_ROOT%\assets;assets" ^
+  --add-data "%PROJECT_ROOT%\mobile_web;mobile_web" ^
   --collect-all psycopg ^
   --collect-all psycopg_binary ^
-  --icon "%CD%\assets\dpn_aqua_labs.ico" ^
-  --version-file "%CD%\installer\windows_version_info.txt" ^
+  --icon "%APP_ICON%" ^
+  --version-file "%PYINSTALLER_SPEC%" ^
   --workpath "%PYIWORK%" ^
   --specpath "%PYISPEC%" ^
   --distpath "%DIST%" ^

@@ -18,6 +18,7 @@ ENV/
 pip-wheel-metadata/
 build/
 dist/
+RELEASE/
 
 # Local application data
 *.db

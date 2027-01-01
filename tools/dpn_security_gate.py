@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 TEXT_EXT={'.py','.js','.mjs','.cjs','.ts','.tsx','.jsx','.json','.yml','.yaml','.toml','.ini','.cfg','.conf','.env','.md','.txt','.html','.css','.sh','.ps1','.bat','.cmd','.sql'}
 CODE_EXT={'.py','.js','.mjs','.cjs','.ts','.tsx','.jsx'}
-SKIP=('node_modules/','.venv/','venv/','dist/','build/','vendor/')
+SKIP=('node_modules/','.venv/','venv/','dist/','build/','RELEASE/','vendor/')
 TEST=('tests/','test/','fixtures/','examples/')
 ENV_TEMPLATES={'.env.example','.env.sample','.env.template'}
 SENSITIVE=re.compile(r'(^|/)(\.env|\.env\..+|FIRST_RUN_LOGIN\.txt|id_rsa|id_ed25519|.*\.(?:p12|pfx|key|pem)|(?:vault|master)[^/]*\.key|data/.*\.(?:sqlite|sqlite3|db|enc)|backups?/.*)$',re.I)

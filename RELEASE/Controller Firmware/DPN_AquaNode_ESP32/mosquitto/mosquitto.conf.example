@@ -1,0 +1,17 @@
+# DPN Aqua Labs MQTT broker reference configuration.
+# Use a dedicated broker account/password file; do not allow anonymous access.
+listener 1883 0.0.0.0
+allow_anonymous false
+password_file C:/ProgramData/DPN-Aqua-Labs/mosquitto/passwords
+acl_file C:/ProgramData/DPN-Aqua-Labs/mosquitto/acl
+persistence true
+persistence_location C:/ProgramData/DPN-Aqua-Labs/mosquitto/data/
+log_type error
+log_type warning
+log_type notice
+
+# For production across untrusted networks, use a TLS listener instead of 1883.
+# listener 8883 0.0.0.0
+# cafile ...
+# certfile ...
+# keyfile ...

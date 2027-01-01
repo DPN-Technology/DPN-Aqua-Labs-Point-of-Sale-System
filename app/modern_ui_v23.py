@@ -21,13 +21,13 @@ V23_STYLE = r'''
 /* v2.3 premium retail workspace */
 QMainWindow { background:#07080C; }
 QWidget { font-family:"Segoe UI Variable","Segoe UI"; }
-QFrame#v23Hero { background:#12101A; border:1px solid #372B4D; border-radius:18px; }
-QFrame#v23Toolbar { background:#0D0F15; border:1px solid #272A34; border-radius:13px; }
-QFrame#v23Inspector { background:#0C0E14; border:1px solid #292D39; border-radius:15px; }
-QFrame#v23CustomerHero { background:#101421; border:1px solid #29334A; border-radius:15px; }
-QFrame#v23Total { background:#181027; border:1px solid #563D80; border-radius:17px; }
-QLabel#v23Price { font-size:26px; font-weight:900; color:#E9DDFF; }
-QLabel#v23TotalValue { font-size:38px; font-weight:950; color:#D9C3FF; }
+QFrame#v23Hero { background:#12101A; border:1px solid #372B4D; border-radius:10px; }
+QFrame#v23Toolbar { background:#0D0F15; border:1px solid #272A34; border-radius:8px; }
+QFrame#v23Inspector { background:#0C0E14; border:1px solid #292D39; border-radius:8px; }
+QFrame#v23CustomerHero { background:#101421; border:1px solid #29334A; border-radius:8px; }
+QFrame#v23Total { background:#181027; border:1px solid #563D80; border-radius:8px; }
+QLabel#v23Price { font-size:22px; font-weight:900; color:#E9DDFF; }
+QLabel#v23TotalValue { font-size:32px; font-weight:950; color:#D9C3FF; }
 QLabel#v23Title { font-size:20px; font-weight:900; color:#F4F0FF; }
 QLabel#v23Avatar { background:#201832; border:1px solid #513A74; border-radius:26px; min-width:52px; min-height:52px; max-width:52px; max-height:52px; font-size:18px; font-weight:900; color:#EADFFF; }
 QLabel#v23Image { background:#080A0F; border:1px solid #292D38; border-radius:13px; }
@@ -45,7 +45,7 @@ QPushButton#v23Pay { min-height:66px; font-size:15px; font-weight:900; border-ra
 QPushButton#v23PayPrimary { min-height:66px; font-size:15px; font-weight:900; border-radius:12px; background:#8B5CF6; color:#FFF; border:none; }
     QFrame#v2109Hardware { background:#0A1115; border:1px solid #263842; border-radius:13px; }
     QFrame#v2109Scan { background:#11101A; border:1px solid #4B3765; border-radius:16px; }
-    QLineEdit#v2109Scanner { min-height:54px; font-size:18px; font-weight:800; padding:0 16px; border:2px solid #6D4D95; border-radius:12px; }
+    QLineEdit#v2109Scanner { min-height:44px; max-height:44px; font-size:16px; font-weight:800; padding:0 12px; border:2px solid #6D4D95; border-radius:8px; }
     QLabel#v2109Hint { color:#A7B0C0; font-size:12px; }
     QTableWidget#v2109ProductTable { font-size:13px; }
     QTableWidget#v2109Cart { font-size:14px; }
@@ -91,8 +91,8 @@ def _initials(name):
 
 
 def page_shell_v23(self,title,subtitle="",actions=None):
-    outer=QWidget(); root=QVBoxLayout(outer); root.setContentsMargins(16,14,16,16); root.setSpacing(11)
-    hero=QFrame(); hero.setObjectName("v23Hero"); h=QHBoxLayout(hero); h.setContentsMargins(18,13,18,13); h.setSpacing(12)
+    outer=QWidget(); root=QVBoxLayout(outer); root.setContentsMargins(10,8,10,8); root.setSpacing(7)
+    hero=QFrame(); hero.setObjectName("v23Hero"); h=QHBoxLayout(hero); h.setContentsMargins(12,7,12,7); h.setSpacing(10)
     copy=QVBoxLayout(); ey=QLabel("DPN AQUA LABS  •  RETAIL OS"); ey.setObjectName("eyebrow"); copy.addWidget(ey)
     t=QLabel(title); t.setObjectName("v23Title"); copy.addWidget(t)
     if subtitle:
@@ -104,56 +104,108 @@ def page_shell_v23(self,title,subtitle="",actions=None):
     return outer,root
 
 
-def pos_v23(self):
-    w,l=self.page_shell("Register","Fast cashier workflow built around barcode scanning, product search, customer loyalty and payment-terminal readiness")
+def dashboard_v23(self):
+    w,l=self.page_shell("Overview","Live store condition, sales activity and operational work")
 
-    # Register state / session commands.
-    bar=QFrame();bar.setObjectName("v23Toolbar");bh=QHBoxLayout(bar);bh.setContentsMargins(12,9,12,9)
+    hero=QFrame();hero.setObjectName("v23Toolbar");hv=QHBoxLayout(hero);hv.setContentsMargins(12,8,12,8);hv.setSpacing(10)
+    role_title=f"{self.e.role}  •  {self.e.name}";role=QLabel(role_title);role.setStyleSheet("font-size:16px;font-weight:900");hv.addWidget(role);hv.addStretch()
+    self.v19_business_state=QLabel("CHECKING STORE STATUS")
+    self.v19_business_state.setObjectName("v23Badge");hv.addWidget(self.v19_business_state)
+    for text,slot,kind in [("New Sale",lambda:self.go("POS"),"v23Primary"),("Receive Stock",lambda:self.go("Purchasing"),"secondary")]:
+        b=QPushButton(text);b.setObjectName(kind);b.clicked.connect(slot);hv.addWidget(b)
+    l.addWidget(hero)
+
+    cards=QGridLayout();cards.setContentsMargins(0,0,0,0);cards.setSpacing(8)
+    for c,(title,value,caption,accent) in enumerate([
+        ("Today's Revenue","$0.00","Completed sales",True),("Avg Ticket","$0.00","Today",False),
+        ("Units On Hand","0","Retail inventory",False),("Low Stock","0","Needs replenishment",False),
+        ("Open Orders","0","Customer commitments",False),("Open Alerts","0","Store + aquarium",False)]):
+        card=QFrame();card.setObjectName("v23Inspector");cv=QVBoxLayout(card);cv.setContentsMargins(12,8,12,8);cv.setSpacing(2)
+        title_label=QLabel(title.upper());title_label.setObjectName("eyebrow");cv.addWidget(title_label)
+        value_label=QLabel(value);value_label.setStyleSheet("font-size:24px;font-weight:950;color:#D9C3FF" if accent else "font-size:24px;font-weight:950;color:#F4F0FF");cv.addWidget(value_label)
+        caption_label=QLabel(caption);caption_label.setObjectName("subtitle");cv.addWidget(caption_label)
+        cards.addWidget(card,c//6,c%6)
+        if c==0:self.m1=value_label
+        elif c==1:self.v19_avg_ticket=value_label
+        elif c==2:self.m2=value_label
+        elif c==3:self.m3=value_label
+        elif c==4:self.v19_open_orders=value_label
+        elif c==5:self.m4=value_label
+    l.addLayout(cards)
+
+    split=QSplitter(Qt.Horizontal);split.setChildrenCollapsible(False)
+    left,lv=self.panel("Priority Work Queue","Open work that needs attention")
+    self.v19_tasks=self.modern_table(["Priority","Area","Task","Status"]);lv.addWidget(self.v19_tasks,1);self.v19_tasks.doubleClicked.connect(lambda *_:self._v20_open_task());split.addWidget(left)
+    right,rv=self.panel("Recent Store Activity","Sales and customer orders, newest first")
+    self.recent_sales=self.modern_table(["Activity","Time","Customer","Status","Total"]);rv.addWidget(self.recent_sales,1);split.addWidget(right)
+    split.setSizes([520,760]);l.addWidget(split,1)
+
+    facility,lv=self.panel("Aquarium Life-Support","Current facility status")
+    bar=QHBoxLayout();self.health=QLabel("FACILITY STATUS: CHECKING");self.health.setObjectName("v23Badge");bar.addWidget(self.health);bar.addStretch()
+    bar.addWidget(_button("Tank Control",lambda:self.go("Tank Control"))) if False else None
+    tank=QPushButton("Tank Control");tank.setObjectName("secondary");tank.clicked.connect(lambda:self.go("Tank Control"));bar.addWidget(tank)
+    lv.addLayout(bar)
+    l.addWidget(facility)
+    facility.setMaximumHeight(96)
+    return w
+
+
+def pos_v23(self):
+    w,l=self.page_shell("Register","Scan, browse and complete a sale")
+
+    bar=QFrame();bar.setObjectName("v23Toolbar");bh=QHBoxLayout(bar);bh.setContentsMargins(8,5,8,5);bh.setSpacing(6)
     self.v19_drawer_badge=QLabel("DRAWER: CHECKING");self.v19_drawer_badge.setObjectName("v23Badge");bh.addWidget(self.v19_drawer_badge)
-    op=QLabel(f"OPERATOR  {self.e.name}");op.setObjectName("v23Badge");bh.addWidget(op);self.held_badge=QLabel("0 HELD");self.held_badge.setObjectName("v23Badge");bh.addWidget(self.held_badge);bh.addStretch()
+    op=QLabel(f"{self.e.name}  •  {self.e.role}");op.setObjectName("v23Badge");bh.addWidget(op);self.held_badge=QLabel("0 HELD");self.held_badge.setObjectName("v23Badge");bh.addWidget(self.held_badge);bh.addStretch()
     for txt,slot,obj in [("Recall",self.recall_sale,"secondary"),("Hold",self.hold_sale,"secondary"),("Clear",self.clear_sale,"danger")]:
         b=QPushButton(txt);b.setObjectName(obj);b.clicked.connect(slot);bh.addWidget(b)
     l.addWidget(bar)
 
-    # Hardware readiness is visible at the register instead of being hidden in setup.
-    hw=QFrame();hw.setObjectName("v2109Hardware");hh=QHBoxLayout(hw);hh.setContentsMargins(12,8,12,8)
+    hw=QFrame();hw.setObjectName("v2109Hardware");hh=QHBoxLayout(hw);hh.setContentsMargins(8,4,8,4);hh.setSpacing(6)
     st,sok=scanner_status(self.config);self.v2109_scanner_status=QLabel(st);self.v2109_scanner_status.setObjectName("v23Good" if sok else "v23Warn");hh.addWidget(self.v2109_scanner_status)
     pt,pok=payment_status(self.config);self.v2109_payment_status=QLabel(pt);self.v2109_payment_status.setObjectName("v23Good" if pok else "v23Warn");hh.addWidget(self.v2109_payment_status);hh.addStretch()
-    setup=QPushButton("Hardware Setup");setup.setToolTip("Configure barcode scanner and card-reader integration for this workstation");setup.clicked.connect(self.edit_retail_hardware_settings);hh.addWidget(setup)
-    diagnostics=QPushButton("Hardware Diagnostics");diagnostics.setToolTip("View read-only register device status and run explicit hardware tests");diagnostics.clicked.connect(self.open_hardware_diagnostics);hh.addWidget(diagnostics);l.addWidget(hw)
+    setup=QPushButton("Hardware Setup");setup.setObjectName("secondary");setup.clicked.connect(self.edit_retail_hardware_settings);hh.addWidget(setup)
+    diagnostics=QPushButton("Diagnostics");diagnostics.setObjectName("secondary");diagnostics.clicked.connect(self.open_hardware_diagnostics);hh.addWidget(diagnostics)
+    l.addWidget(hw)
 
-    split=QSplitter(Qt.Horizontal);split.setChildrenCollapsible(False)
+    split=QSplitter(Qt.Horizontal);split.setChildrenCollapsible(False);split.setHandleWidth(6)
 
-    # Left side: cashier-first scan/search workflow. A normal USB/Bluetooth
-    # keyboard-wedge scanner types here and sends Enter, so no vendor driver is
-    # required for basic barcode operation.
-    left=QWidget();lv=QVBoxLayout(left);lv.setContentsMargins(0,0,0,0);lv.setSpacing(9)
-    scanbox=QFrame();scanbox.setObjectName("v2109Scan");sv=QVBoxLayout(scanbox);sv.setContentsMargins(14,12,14,12)
+    left=QWidget();lv=QVBoxLayout(left);lv.setContentsMargins(0,0,0,0);lv.setSpacing(6)
+    scanbox=QFrame();scanbox.setObjectName("v2109Scan");sv=QVBoxLayout(scanbox);sv.setContentsMargins(8,5,8,5);sv.setSpacing(4)
     sh=QHBoxLayout();title=QLabel("SCAN OR SEARCH");title.setObjectName("eyebrow");sh.addWidget(title);sh.addStretch();shortcut=QLabel("F6 Scan  •  F9 Cash  •  F10 Card");shortcut.setObjectName("subtitle");sh.addWidget(shortcut);sv.addLayout(sh)
-    sr=QHBoxLayout();self.search=QLineEdit();self.search.setObjectName("v2109Scanner");self.search.setPlaceholderText("Scan barcode, enter SKU, or search product name…");self.search.returnPressed.connect(self.register_scan_or_search);self._v2109_search_timer=QTimer(w);self._v2109_search_timer.setSingleShot(True);self._v2109_search_timer.setInterval(180);self._v2109_search_timer.timeout.connect(self.refresh_v23_products);self.search.textChanged.connect(lambda *_:self._v2109_search_timer.start());sr.addWidget(self.search,1);add=QPushButton("ADD SELECTED");add.setObjectName("v23Primary");add.clicked.connect(self.v23_add_selected);sr.addWidget(add);sv.addLayout(sr)
-    self.v2109_scan_feedback=QLabel("Ready for keyboard-wedge barcode scanners • scan and press Enter");self.v2109_scan_feedback.setObjectName("v2109Hint");sv.addWidget(self.v2109_scan_feedback);lv.addWidget(scanbox)
+    sr=QHBoxLayout();self.search=QLineEdit();self.search.setObjectName("v2109Scanner");self.search.setPlaceholderText("Scan barcode, SKU or product name");self.search.returnPressed.connect(self.register_scan_or_search);self._v2109_search_timer=QTimer(w);self._v2109_search_timer.setSingleShot(True);self._v2109_search_timer.setInterval(180);self._v2109_search_timer.timeout.connect(self.refresh_v23_products);self.search.textChanged.connect(lambda *_:self._v2109_search_timer.start());sr.addWidget(self.search,1)
+    add=QPushButton("ADD");add.setObjectName("v23Primary");add.setMinimumWidth(72);add.clicked.connect(self.v23_add_selected);sr.addWidget(add);sv.addLayout(sr)
+    self.v2109_scan_feedback=QLabel("Keyboard scanner ready");self.v2109_scan_feedback.setObjectName("v2109Hint");sv.addWidget(self.v2109_scan_feedback);lv.addWidget(scanbox)
 
-    fr=QHBoxLayout();self.pos_category=QComboBox();self.pos_category.addItem("All Categories");self.pos_category.currentTextChanged.connect(self.refresh_v23_products);fr.addWidget(self.pos_category);self.pos_stock=QComboBox();self.pos_stock.addItems(["All Inventory","In Stock","Low Stock","Out of Stock","Featured"]);self.pos_stock.currentTextChanged.connect(self.refresh_v23_products);fr.addWidget(self.pos_stock);fr.addStretch();self.v23_product_count=QLabel("0 products");self.v23_product_count.setObjectName("subtitle");fr.addWidget(self.v23_product_count);lv.addLayout(fr)
+    fr=QHBoxLayout();self.pos_category=QComboBox();self.pos_category.addItem("All Categories");self.pos_category.currentTextChanged.connect(self.refresh_v23_products);fr.addWidget(self.pos_category,1);self.pos_stock=QComboBox();self.pos_stock.addItems(["All Inventory","In Stock","Low Stock","Out of Stock","Featured"]);self.pos_stock.currentTextChanged.connect(self.refresh_v23_products);fr.addWidget(self.pos_stock,1);self.v23_product_count=QLabel("0 products");self.v23_product_count.setObjectName("subtitle");fr.addWidget(self.v23_product_count);lv.addLayout(fr)
 
     self.v23_product_table=self.modern_table(["SKU","Product","Category","Price","On Hand","Barcode"]);self.v23_product_table.setObjectName("v2109ProductTable");self.v23_product_table.doubleClicked.connect(lambda *_:self.v23_add_selected());self.v23_product_table.itemSelectionChanged.connect(self.v23_show_product);self.pos_products=self.v23_product_table;lv.addWidget(self.v23_product_table,1)
 
-    detail=QFrame();detail.setObjectName("v23Inspector");dv=QHBoxLayout(detail);dv.setContentsMargins(10,8,10,8);self.v23_product_image=QLabel();self.v23_product_image.setObjectName("v23Image");self.v23_product_image.setAlignment(Qt.AlignCenter);self.v23_product_image.setFixedSize(100,82);dv.addWidget(self.v23_product_image);dc=QVBoxLayout();self.v23_product_name=QLabel("Select a product");self.v23_product_name.setObjectName("v23Title");dc.addWidget(self.v23_product_name);self.v23_product_brand=QLabel("Product details appear here");self.v23_product_brand.setObjectName("subtitle");dc.addWidget(self.v23_product_brand);self.v23_product_desc=QLabel("");self.v23_product_desc.setObjectName("subtitle");self.v23_product_desc.setWordWrap(True);dc.addWidget(self.v23_product_desc);dv.addLayout(dc,1);self.v23_product_price=QLabel("$0.00");self.v23_product_price.setObjectName("v23Price");dv.addWidget(self.v23_product_price);self.v23_product_stock=QLabel("—");self.v23_product_stock.setObjectName("v23Badge");dv.addWidget(self.v23_product_stock);edit=QPushButton("Edit Product");edit.clicked.connect(self.v23_edit_selected_product);dv.addWidget(edit);lv.addWidget(detail)
+    detail=QFrame();detail.setObjectName("v23Inspector");detail.setMaximumHeight(76);dv=QHBoxLayout(detail);dv.setContentsMargins(7,5,7,5);dv.setSpacing(8)
+    self.v23_product_image=QLabel();self.v23_product_image.setObjectName("v23Image");self.v23_product_image.setAlignment(Qt.AlignCenter);self.v23_product_image.setFixedSize(58,58);dv.addWidget(self.v23_product_image)
+    dc=QVBoxLayout();dc.setSpacing(1);self.v23_product_name=QLabel("Select a product");self.v23_product_name.setObjectName("v23Title");dc.addWidget(self.v23_product_name);self.v23_product_brand=QLabel("Product details");self.v23_product_brand.setObjectName("subtitle");dc.addWidget(self.v23_product_brand);self.v23_product_desc=QLabel("");self.v23_product_desc.setObjectName("subtitle");self.v23_product_desc.setWordWrap(True);dc.addWidget(self.v23_product_desc);dv.addLayout(dc,1)
+    self.v23_product_price=QLabel("$0.00");self.v23_product_price.setObjectName("v23Price");dv.addWidget(self.v23_product_price);self.v23_product_stock=QLabel("—");self.v23_product_stock.setObjectName("v23Badge");dv.addWidget(self.v23_product_stock)
+    edit=QPushButton("Edit");edit.setObjectName("secondary");edit.clicked.connect(self.v23_edit_selected_product);dv.addWidget(edit);lv.addWidget(detail)
     split.addWidget(left)
 
-    # Right side: basket and payment. Keep customer/loyalty context visible while
-    # minimizing clicks during a normal scan -> pay transaction.
-    sale=QFrame();sale.setObjectName("v23Inspector");cv=QVBoxLayout(sale);cv.setContentsMargins(13,13,13,13);cv.setSpacing(9)
-    cr=QFrame();cr.setObjectName("v23CustomerHero");crow=QHBoxLayout(cr);self.v23_customer_avatar=QLabel("WI");self.v23_customer_avatar.setObjectName("v23Avatar");self.v23_customer_avatar.setAlignment(Qt.AlignCenter);crow.addWidget(self.v23_customer_avatar);cc=QVBoxLayout();self.customer=QComboBox();self.customer.currentIndexChanged.connect(self.v23_customer_changed);cc.addWidget(self.customer);self.v19_customer_summary=QLabel("Walk-in customer");self.v19_customer_summary.setObjectName("subtitle");self.v19_customer_summary.setWordWrap(True);cc.addWidget(self.v19_customer_summary);crow.addLayout(cc,1);newc=QPushButton("＋");newc.setToolTip("Create customer");newc.clicked.connect(self.add_customer);crow.addWidget(newc);cv.addWidget(cr)
-    self.pc=self.modern_table(["Item","Qty","Price","Line Total"]);self.pc.setObjectName("v2109Cart");self.pc.setMinimumHeight(285);cv.addWidget(self.pc,1)
-    qr=QHBoxLayout()
+    sale=QFrame();sale.setObjectName("v23Inspector");cv=QVBoxLayout(sale);cv.setContentsMargins(8,8,8,8);cv.setSpacing(6)
+    cr=QFrame();cr.setObjectName("v23CustomerHero");crow=QHBoxLayout(cr);crow.setContentsMargins(7,5,7,5);self.v23_customer_avatar=QLabel("WI");self.v23_customer_avatar.setObjectName("v23Avatar");self.v23_customer_avatar.setAlignment(Qt.AlignCenter);self.v23_customer_avatar.setFixedSize(34,34);crow.addWidget(self.v23_customer_avatar);cc=QVBoxLayout();cc.setSpacing(1);self.customer=QComboBox();self.customer.currentIndexChanged.connect(self.v23_customer_changed);cc.addWidget(self.customer);self.v19_customer_summary=QLabel("Walk-in customer");self.v19_customer_summary.setObjectName("subtitle");self.v19_customer_summary.setWordWrap(True);cc.addWidget(self.v19_customer_summary);crow.addLayout(cc,1);newc=QPushButton("＋");newc.setMaximumWidth(38);newc.setToolTip("Create customer");newc.clicked.connect(self.add_customer);crow.addWidget(newc);cv.addWidget(cr)
+
+    self.pc=self.modern_table(["Item","Qty","Price","Line Total"]);self.pc.setObjectName("v2109Cart");self.pc.setMinimumHeight(0);self.pc.setSizePolicy(QSizePolicy.Expanding,QSizePolicy.Expanding);cv.addWidget(self.pc,1)
+    qr=QHBoxLayout();qr.setContentsMargins(0,0,0,0)
     for txt,slot,obj in [("− Qty",lambda:self.change_cart_qty(-1),"secondary"),("+ Qty",lambda:self.change_cart_qty(1),"secondary"),("Remove",self.remove_cart_item,"danger")]:
         b=QPushButton(txt);b.setObjectName(obj);b.clicked.connect(slot);qr.addWidget(b)
     qr.addStretch();self.cart_count=QLabel("0 items");self.cart_count.setObjectName("v23Badge");qr.addWidget(self.cart_count);cv.addLayout(qr)
-    totalbox=QFrame();totalbox.setObjectName("v23Total");tv=QVBoxLayout(totalbox);dr=QHBoxLayout();dr.addWidget(QLabel("Sale discount"));self.disc=QDoubleSpinBox();self.disc.setRange(0,100);self.disc.setSuffix("%");self.disc.valueChanged.connect(self.render_v19);dr.addWidget(self.disc);dr.addStretch();tv.addLayout(dr);gr=QGridLayout();gr.addWidget(QLabel("Subtotal"),0,0);self.pos_sub=QLabel("$0.00");gr.addWidget(self.pos_sub,0,1,Qt.AlignRight);gr.addWidget(QLabel("Discount"),1,0);self.pos_discount=QLabel("$0.00");gr.addWidget(self.pos_discount,1,1,Qt.AlignRight);gr.addWidget(QLabel("Tax"),2,0);self.pos_tax=QLabel("$0.00");gr.addWidget(self.pos_tax,2,1,Qt.AlignRight);gr.addWidget(QLabel("TOTAL"),3,0);self.total=QLabel("$0.00");self.total.setObjectName("v23TotalValue");gr.addWidget(self.total,3,1,Qt.AlignRight);tv.addLayout(gr);cv.addWidget(totalbox)
-    pay=QGridLayout()
+
+    totalbox=QFrame();totalbox.setObjectName("v23Total");tv=QVBoxLayout(totalbox);tv.setContentsMargins(8,5,8,5);tv.setSpacing(2)
+    dr=QHBoxLayout();dr.addWidget(QLabel("Discount"));self.disc=QDoubleSpinBox();self.disc.setRange(0,100);self.disc.setSuffix("%");self.disc.setMaximumWidth(95);self.disc.valueChanged.connect(self.render_v19);dr.addWidget(self.disc);dr.addStretch();tv.addLayout(dr)
+    gr=QGridLayout();gr.setVerticalSpacing(1);gr.setHorizontalSpacing(8);gr.addWidget(QLabel("Subtotal"),0,0);self.pos_sub=QLabel("$0.00");gr.addWidget(self.pos_sub,0,1,Qt.AlignRight);gr.addWidget(QLabel("Discount"),1,0);self.pos_discount=QLabel("$0.00");gr.addWidget(self.pos_discount,1,1,Qt.AlignRight);gr.addWidget(QLabel("Tax"),2,0);self.pos_tax=QLabel("$0.00");gr.addWidget(self.pos_tax,2,1,Qt.AlignRight);gr.addWidget(QLabel("TOTAL"),3,0);self.total=QLabel("$0.00");self.total.setObjectName("v23TotalValue");gr.addWidget(self.total,3,1,Qt.AlignRight);tv.addLayout(gr);cv.addWidget(totalbox)
+
+    pay=QGridLayout();pay.setSpacing(5)
     for i,(txt,method) in enumerate([("CASH","Cash"),("CARD TERMINAL","Card"),("STORE CREDIT","Store Credit"),("GIFT / OTHER",None)]):
-        b=QPushButton(txt);b.setObjectName("v23PayPrimary" if i==0 else "v23Pay");b.clicked.connect(lambda checked=False,m=method:self.checkout_v19(m));pay.addWidget(b,i//2,i%2)
-    cv.addLayout(pay);tip=QLabel("Card sales require a configured external terminal or payment bridge. The POS never captures raw card data.");tip.setObjectName("subtitle");tip.setWordWrap(True);cv.addWidget(tip);split.addWidget(sale);split.setSizes([900,560]);l.addWidget(split,1)
+        b=QPushButton(txt);b.setObjectName("v23PayPrimary" if i==0 else "v23Pay");b.setMinimumHeight(42);b.clicked.connect(lambda checked=False,m=method:self.checkout_v19(m));pay.addWidget(b,i//2,i%2)
+    cv.addLayout(pay)
+    split.addWidget(sale);split.setSizes([650,430]);l.addWidget(split,1)
+
     self._v2109_scan_shortcut=QShortcut(QKeySequence("F6"),w);self._v2109_scan_shortcut.activated.connect(lambda:self.search.setFocus())
     self._v2109_cash_shortcut=QShortcut(QKeySequence("F9"),w);self._v2109_cash_shortcut.activated.connect(lambda:self.checkout_v19("Cash"))
     self._v2109_card_shortcut=QShortcut(QKeySequence("F10"),w);self._v2109_card_shortcut.activated.connect(lambda:self.checkout_v19("Card"))
@@ -497,7 +549,7 @@ def apply_modern_ui_v23(Main):
     mod=sys.modules.get(Main.__module__)
     if mod and V23_STYLE not in mod.STYLE:mod.STYLE += V23_STYLE
     Main._v23_old_page=Main.page; Main._v23_old_refresh=Main.refresh
-    Main.page=page_v23; Main.page_shell=page_shell_v23; Main.pos=pos_v23; Main.refresh=refresh_v23
+    Main.page=page_v23; Main.page_shell=page_shell_v23; Main.pos=pos_v23; Main.dashboard=dashboard_v23; Main.refresh=refresh_v23
     Main.refresh_v23_products=refresh_v23_products; Main.register_scan_or_search=register_scan_or_search; Main.v23_selected_product_id=v23_selected_product_id; Main.v23_show_product=v23_show_product; Main.v23_add_selected=v23_add_selected; Main.v23_edit_selected_product=v23_edit_selected_product
     Main.add_product=add_product_v23; Main.edit_product=edit_product_v23; Main.v23_inventory_detail=v23_inventory_detail
     Main.add_customer=add_customer_v23; Main.edit_customer_v23=edit_customer_v23; Main.refresh_v23_customers=refresh_v23_customers; Main.v23_selected_customer_id=v23_selected_customer_id; Main.v23_load_customer=v23_load_customer; Main.v23_add_aquarium=v23_add_aquarium; Main.v23_add_interaction=v23_add_interaction; Main.v23_customer_changed=v23_customer_changed

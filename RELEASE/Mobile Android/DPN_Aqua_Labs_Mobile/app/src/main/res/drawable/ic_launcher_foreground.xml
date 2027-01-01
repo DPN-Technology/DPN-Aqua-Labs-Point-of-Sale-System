@@ -1,0 +1,10 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- v1.7.0: fill the adaptive launcher foreground with the complete square
+         DPN Aqua Labs artwork. Android applies the device launcher mask; do not
+         add a second inset/frame here, which previously created a visible border. -->
+    <item>
+        <bitmap android:src="@drawable/dpn_aqua_labs_logo"
+                android:gravity="fill"
+                android:filter="true"/>
+    </item>
+</layer-list>

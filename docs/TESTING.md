@@ -10,6 +10,10 @@ Checkout regressions synchronize competing desktop, mobile, and website requests
 
 The website checkout JavaScript regression uses Node.js and isolated browser API doubles; unittest reports a skip when Node.js is unavailable. The website order tests cover retry keys, changed payloads, additive schema creation, and a sequential local Hub transport. Fulfillment tests exercise concurrent completion/cancellation and injected database failures without real payment or hardware actions.
 
+## Register and Overview UI smoke
+
+Run `python tools/ui_redesign_smoke.py` with `QT_QPA_PLATFORM=offscreen` and an isolated `LOCALAPPDATA`. The runner uses a temporary database, temporary owner account, and temporary inventory only. It verifies Register and Overview visibility at 1920x1080, 1600x900, 1440x900, 1366x768, 1280x720, 1024x768, and 768x1024, and saves offscreen screenshots outside the repository. It also exercises temporary add, duplicate-add, quantity, and remove-cart interactions. This is a layout and binding smoke test, not certification of physical devices or production databases.
+
 Mobile checkout tests cover matching and conflicting retry keys, cash-audit replay, additive schema creation, authenticated loopback HTTP, and sequential local Hub transport. The mobile checkout JavaScript regression also requires Node.js and uses a simulated timeout. No real card authorization or physical cash operation is performed.
 
 Cash integrity regressions use temporary databases and mocked dialogs/hardware. They cover tender classification, drawer and refund attribution, pickup payment evidence, incomplete closed drawers, current safe counts, end-of-day duplicate-post claims, rollback, and sequential local Hub transport. An initialized operating safe requires a count even at zero balance; later safe transactions or voids require a recount. These tests do not prove that every business operation is serialized against end-of-day readiness.

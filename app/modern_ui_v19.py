@@ -365,7 +365,11 @@ def refresh_v19(self,*_):
     except Exception as ex:print('v1.8 refresh warning:',ex)
     with Session() as s:
         products=s.query(Product).all();today_start=datetime.combine(date.today(),datetime.min.time());sales_today=s.query(Sale).filter(Sale.created_at>=today_start,Sale.status=='COMPLETED').all();gross=sum(x.total for x in sales_today)
-        if hasattr(self,'v19_avg_ticket'):self.v19_avg_ticket.setText(_money(gross/len(sales_today) if sales_today else 0));self.v19_open_orders.setText(str(s.query(SpecialOrder).filter(SpecialOrder.status.in_(['OPEN','READY'])).count()))
+        if hasattr(self,'v19_avg_ticket'):
+            self.v19_avg_ticket.setText(_money(gross/len(sales_today) if sales_today else 0))
+            if hasattr(self,'v19_open_orders'):
+                open_orders=s.query(SpecialOrder).filter(SpecialOrder.status.in_(['OPEN','READY'])).count()
+                self.v19_open_orders.setText(str(open_orders))
         if hasattr(self,'v19_business_state'):
             drawer=s.query(CashSession).filter_by(status='OPEN').first();alerts=s.query(Alert).filter_by(acknowledged=False).count();self.v19_business_state.setText(('REGISTER OPEN' if drawer else 'REGISTER CLOSED')+(' • ALERTS ACTIVE' if alerts else ' • SYSTEMS NOMINAL'))
         if hasattr(self,'v19_tasks'):

@@ -12,7 +12,7 @@ The website checkout JavaScript regression uses Node.js and isolated browser API
 
 ## Register and Overview UI smoke
 
-Run `python tools/ui_redesign_smoke.py` with `QT_QPA_PLATFORM=offscreen` and an isolated `LOCALAPPDATA`. The runner uses a temporary database, temporary owner account, and temporary inventory only. It verifies Register and Overview visibility at 1920x1080, 1600x900, 1440x900, 1366x768, 1280x720, 1024x768, and 768x1024, and saves offscreen screenshots outside the repository. It also exercises temporary add, duplicate-add, quantity, and remove-cart interactions. This is a layout and binding smoke test, not certification of physical devices or production databases.
+Run `python tools/ui_redesign_smoke.py` with `QT_QPA_PLATFORM=offscreen` and an isolated `LOCALAPPDATA`. The runner uses a temporary database, temporary owner account, and temporary inventory only. It verifies Register and Overview visibility at 1920x1080, 1600x900, 1440x900, 1366x768, 1280x720, 1024x768, 768x1024, 2560x1440, and 3840x2160, and saves offscreen screenshots outside the repository. It also exercises temporary add, duplicate-add, quantity, and remove-cart interactions. This is a layout and binding smoke test, not certification of physical devices or production databases. The v2.30 implementation and compatibility architecture are described in `docs/REGISTER_OVERVIEW_REDESIGN_V230.md`.
 
 Mobile checkout tests cover matching and conflicting retry keys, cash-audit replay, additive schema creation, authenticated loopback HTTP, and sequential local Hub transport. The mobile checkout JavaScript regression also requires Node.js and uses a simulated timeout. No real card authorization or physical cash operation is performed.
 

@@ -1040,6 +1040,14 @@ from .modern_ui_v2170 import apply_modern_ui_v2170
 apply_modern_ui_v2170(Main)
 
 
+
+
+# v2.30 compact cashier-first Register and redesigned business Overview.
+# Keep last so these two focused page builders replace legacy layouts while
+# retaining the established transaction and data-refresh implementations.
+from .modern_ui_v30 import apply_modern_ui_v30
+apply_modern_ui_v30(Main)
+
 # v2.21.7 release identity sync — title is always sourced from VERSION/fallback.
 from .versioning import window_title as _dpn_window_title
 _v2214_previous_init = Main.__init__

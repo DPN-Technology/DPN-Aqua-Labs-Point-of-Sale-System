@@ -176,6 +176,8 @@ def pos_v30(self):
     )
     self.v23_product_table.doubleClicked.connect(lambda *_: self.v23_add_selected())
     self.v23_product_table.setColumnHidden(5, True)
+    for column, width in {0:78, 1:230, 2:118, 3:78, 4:72}.items():
+        self.v23_product_table.setColumnWidth(column, width)
     self.pos_products = self.v23_product_table
     catalog_layout.addWidget(self.v23_product_table, 1)
 
@@ -211,6 +213,8 @@ def pos_v30(self):
     )
     self.pc.setMinimumHeight(0)
     sale_layout.addWidget(self.pc, 1)
+    for column, width in {0:190, 1:48, 2:72, 3:86}.items():
+        self.pc.setColumnWidth(column, width)
 
     cart_actions = QHBoxLayout()
     cart_actions.addWidget(_button("− Qty", lambda: self.change_cart_qty(-1)))

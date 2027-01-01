@@ -142,7 +142,6 @@ def dashboard_v23(self):
 
     facility,lv=self.panel("Aquarium Life-Support","Current facility status")
     bar=QHBoxLayout();self.health=QLabel("FACILITY STATUS: CHECKING");self.health.setObjectName("v23Badge");bar.addWidget(self.health);bar.addStretch()
-    bar.addWidget(_button("Tank Control",lambda:self.go("Tank Control"))) if False else None
     tank=QPushButton("Tank Control");tank.setObjectName("secondary");tank.clicked.connect(lambda:self.go("Tank Control"));bar.addWidget(tank)
     lv.addLayout(bar)
     l.addWidget(facility)
@@ -225,7 +224,7 @@ def register_scan_or_search(self):
 
 def refresh_v23_products(self,*_):
     if not hasattr(self,"v23_product_table"):return
-    q=self.search.text().strip().lower() if hasattr(self,"search") else "";cat=self.pos_category.currentText() if hasattr(self,"pos_category") else "All Categories";stock=self.pos_stock.currentText() if hasattr(self,"pos_stock") else "All Inventory"
+    q=self.search.text().strip().lower() if hasattr(self,"search") else "";stock=self.pos_stock.currentText() if hasattr(self,"pos_stock") else "All Inventory"
     selected=self.v23_selected_product_id() if self.v23_product_table.currentRow()>=0 else None
     with Session() as s:
         rows=s.query(Product).order_by(Product.name).all();profiles={x.product_id:x for x in s.query(ProductProfile).all()};cats=sorted({p.category for p in rows if p.category})

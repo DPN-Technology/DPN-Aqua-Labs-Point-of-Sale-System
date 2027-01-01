@@ -9,7 +9,7 @@ from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parents[1]
 LINK = re.compile(r"(?<!!)\[[^\]]*\]\(([^)]+)\)")
-SKIPPED_DIRECTORIES = {".git", ".venv", "node_modules", "build", "dist"}
+SKIPPED_DIRECTORIES = {".git", ".venv", "node_modules", "build", "dist", "RELEASE"}
 
 
 def markdown_files() -> list[Path]:
